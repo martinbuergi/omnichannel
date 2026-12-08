@@ -77,7 +77,10 @@ export function toSheet(store) {
 }
 
 export function readStore(json) {
-  if (Array.isArray(json?.data)) return { version: STORE_VERSION, links: json.data.map(fromRow) };
+  // The DA sheet editor leaves an empty row when all rows are deleted; skip rows without a target.
+  if (Array.isArray(json?.data)) {
+    return { version: STORE_VERSION, links: json.data.filter((row) => String(row.target ?? '').trim()).map(fromRow) };
+  }
   if (Array.isArray(json?.links)) return { version: json.version ?? STORE_VERSION, links: json.links };
   return emptyStore();
 }

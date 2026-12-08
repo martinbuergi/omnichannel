@@ -144,3 +144,8 @@ test('channel prompt: create vs update, and custom template', () => {
   assert.equal(channelPrompt(custom, { page: '/index.html' }), 'Run push-to-email for / into ');
   assert.match(resyncPrompt({ channel: 'app', source: '/index.html', target: '/omnichannel/app/index.html' }, [{ name: 'app', skill: 'my-app-skill', prompt: '' }]), /my-app-skill/);
 });
+
+test('readStore skips the empty row the DA sheet editor leaves behind', () => {
+  const sheet = { ':type': 'sheet', ':sheetname': 'data', data: [{ target: '', channel: '', snapshot: '' }] };
+  assert.equal(readStore(sheet).links.length, 0);
+});
