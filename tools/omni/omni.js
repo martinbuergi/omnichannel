@@ -276,7 +276,7 @@ function rowActions(row) {
     class: `btn small${id === primary ? ' primary' : ''}${id === 'compare' && state.open.has(row.target) ? ' active' : ''}`,
     disabled: state.busy || (id === 'link' && !row.doc),
     title: {
-      accept: 'Take the current page and channel content as the new baseline',
+      accept: 'Mark as in sync without changing any content. Use it when the channel doc is fine as it is.',
       resync: `Ask Coworker to run ${channelSkill(state.channels, row.channel)} again`,
       unlink: 'Stop tracking changes from the source page',
       forget: 'Remove the link record',
