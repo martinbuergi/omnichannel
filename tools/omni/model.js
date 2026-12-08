@@ -179,10 +179,43 @@ export const setUnlinked = (link, unlinked, now = new Date().toISOString()) => (
   ...(unlinked ? { unlinkedAt: now } : { unlinkedAt: undefined }),
 });
 
-export function resyncPrompt(link) {
-  const page = toPagePath(link.source);
-  return `Use the ${skillFor(link.channel)} skill to re-sync the ${link.channel} channel from page ${page}. `
-    + `It overwrites ${link.target}. Save without asking.`;
+export const CHANNELS_PATH = '/.da/omni/channels.json';
+
+// Channel config sheet: name, skill, optional prompt template ({skill} {channel} {page} {target}).
+// Without a sheet, channels seen in existing docs fall back to push-to-<channel>.
+export function readChannels(json, seen = []) {
+  const data = Array.isArray(json?.data) ? json.data : (json?.data?.data ?? []);
+  const configured = data
+    .map((row) => ({
+      name: String(row.name ?? '').trim(),
+      skill: String(row.skill ?? '').trim(),
+      prompt: String(row.prompt ?? '').trim(),
+    }))
+    .filter((row) => row.name)
+    .map((row) => ({ ...row, skill: row.skill || skillFor(row.name) }));
+  const names = new Set(configured.map((row) => row.name));
+  const fallback = [...new Set(seen)].filter((name) => name && name !== '?' && !names.has(name))
+    .map((name) => ({ name, skill: skillFor(name), prompt: '' }));
+  return [...configured, ...fallback];
+}
+
+export const channelSkill = (channels, name) => channels?.find((c) => c.name === name)?.skill ?? skillFor(name);
+
+export function channelPrompt(channel, { page, target } = {}) {
+  const pagePath = toPagePath(page);
+  const vars = {
+    skill: channel.skill, channel: channel.name, page: pagePath, target: target ?? '',
+  };
+  if (channel.prompt) return channel.prompt.replace(/\{(\w+)\}/g, (all, key) => vars[key] ?? all);
+  return target
+    ? `Use the ${channel.skill} skill to update the ${channel.name} channel from page ${pagePath}. It overwrites ${target}. Save without asking.`
+    : `Use the ${channel.skill} skill to create the ${channel.name} channel from page ${pagePath}. Save without asking.`;
+}
+
+export function resyncPrompt(link, channels) {
+  const channel = channels?.find((c) => c.name === link.channel)
+    ?? { name: link.channel, skill: skillFor(link.channel), prompt: '' };
+  return channelPrompt(channel, { page: link.source, target: link.target });
 }
 
 export const nextAction = (state) => ({

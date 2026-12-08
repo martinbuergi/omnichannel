@@ -129,3 +129,8 @@ tr.detail td { background: var(--gray-50); }
   table.links tr.row td.actions .btn { margin: 0 4px 4px 0; }
   tr.group th, tr.detail td { display: block; }
 }
+
+.group-actions { float: right; font-weight: 400; }
+.group-actions select, select.generate { font-size: 13px; }
+.new-page { display: inline-flex; gap: 4px; }
+.new-page input { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--gray-300); width: 150px; }

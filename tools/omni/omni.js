@@ -1,7 +1,7 @@
 import {
   STORE_PATH, STATES, readStore, findLink, createLink, upsertLink, removeLink, linkStatus,
   acceptCurrent, setUnlinked, resyncPrompt, nextAction, summary, byUrgency, wordDiff,
-  toPagePath, skillFor, toSheet,
+  toPagePath, toDaPath, toSheet, CHANNELS_PATH, readChannels, channelSkill, channelPrompt,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -14,6 +14,8 @@ const app = document.getElementById('app');
 const state = {
   backend: null,
   store: readStore(null),
+  channels: [], // from CHANNELS_PATH: { name, skill, prompt }
+  newPage: '',
   rows: [],
   focus: null, // DA path of the page open in the editor (panel mode)
   showAll: true,
@@ -81,6 +83,11 @@ async function loadRows() {
     const doc = parseChannelDoc(html, path);
     if (doc.isChannelDoc) docs.set(path, doc);
   });
+
+  state.channels = readChannels(
+    await backend.readJson(CHANNELS_PATH).catch(() => null),
+    [...[...docs.values()].map((doc) => doc.channel), ...state.store.links.map((link) => link.channel)],
+  );
 
   const targets = [...new Set([...docs.keys(), ...state.store.links.map((link) => link.target)])];
   const pages = new Map();
@@ -177,12 +184,32 @@ const ACTIONS = {
     { tone: 'neutral', text: `Removed the link for ${row.target}.` },
   ),
   resync: async (row) => {
-    const where = await state.backend.prompt(resyncPrompt(row.link ?? { ...row, source: row.source }));
+    const where = await state.backend.prompt(resyncPrompt(row.link ?? row, state.channels));
     state.message = {
       tone: 'informative',
       text: where === 'chat'
         ? `Re-sync request put in the chat. Send it, then press Check again and Accept.`
-        : `Re-sync request copied. Paste it into Coworker (${skillFor(row.channel)}), then press Check again and Accept.`,
+        : `Re-sync request copied. Paste it into Coworker (${channelSkill(state.channels, row.channel)}), then press Check again and Accept.`,
+    };
+    render();
+  },
+  // Create or update one channel doc for a page by asking Coworker to run the channel's skill.
+  generate: async (page, name) => {
+    const channel = state.channels.find((c) => c.name === name);
+    if (!channel) return;
+    if (!page) {
+      state.message = { tone: 'notice', text: 'Enter the source page first, e.g. /products.' };
+      render();
+      return;
+    }
+    const existing = state.rows.find((row) => row.source === page && row.channel === name);
+    const where = await state.backend.prompt(channelPrompt(channel, { page, target: existing?.target }));
+    const verb = existing ? 'Update' : 'Create';
+    state.message = {
+      tone: 'informative',
+      text: where === 'chat'
+        ? `${verb} request for ${name} put in the chat. Send it, then press Check again${existing ? ' and Accept' : ' and Link'}.`
+        : `${verb} request for ${name} copied. Paste it into Coworker (${channel.skill}), then press Check again${existing ? ' and Accept' : ' and Link'}.`,
     };
     render();
   },
@@ -231,7 +258,7 @@ function rowActions(row) {
     disabled: state.busy || (id === 'link' && !row.doc),
     title: {
       accept: 'Take the current page and channel content as the new baseline',
-      resync: `Ask Coworker to run ${skillFor(row.channel)} again`,
+      resync: `Ask Coworker to run ${channelSkill(state.channels, row.channel)} again`,
       unlink: 'Stop tracking changes from the source page',
       forget: 'Remove the link record',
     }[id],
@@ -296,6 +323,25 @@ function visibleRows() {
   return rows;
 }
 
+// "Create / update…" dropdown: one option per configured channel for the given page.
+function generateSelect(page, { disabled = false } = {}) {
+  if (!state.channels.length) return null;
+  const existing = new Set(state.rows.filter((row) => page && row.source === page).map((row) => row.channel));
+  return h('select', {
+    class: 'generate',
+    'aria-label': 'Create or update channel content',
+    title: 'Ask Coworker to run the channel skill for this page',
+    disabled: state.busy || disabled,
+    onchange: (e) => {
+      const name = e.target.value;
+      e.target.value = '';
+      ACTIONS.generate(typeof page === 'function' ? page() : page, name);
+    },
+  },
+  h('option', { value: '', selected: true }, 'Create / update…'),
+  state.channels.map((c) => h('option', { value: c.name }, `${existing.has(c.name) ? 'Update' : 'Create'} ${c.name} (${c.skill})`)));
+}
+
 function table(rows) {
   if (!rows.length) {
     return h('p', { class: 'empty' }, state.busy ? 'Loading…' : `No channel documents found under ${CHANNEL_ROOT}. Run a push-to-<channel> skill first.`);
@@ -310,7 +356,8 @@ function table(rows) {
     h('tr', { class: 'group' }, h('th', { colspan: 6 },
       'Source page ',
       source.startsWith('/') ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : source,
-      h('span', { class: 'muted small' }, ` · ${list.length} channel doc${list.length === 1 ? '' : 's'}`))),
+      h('span', { class: 'muted small' }, ` · ${list.length} channel doc${list.length === 1 ? '' : 's'}`),
+      source.startsWith('/') ? h('span', { class: 'group-actions' }, generateSelect(source)) : null)),
     ...list.flatMap(channelRow),
   ]);
   return h('table', { class: 'links' },
@@ -335,6 +382,18 @@ function toolbar() {
       h('select', { onchange: (e) => { state.filter = e.target.value; render(); }, 'aria-label': 'Filter' },
         [['all', 'All'], ['action', 'Needs action'], ...channels.map((c) => [c, `Channel: ${c}`])]
           .map(([value, label]) => h('option', { value, selected: state.filter === value }, label))),
+      state.focus ? generateSelect(state.focus) : h('span', { class: 'new-page' },
+        h('input', {
+          type: 'text',
+          placeholder: 'Page, e.g. /products',
+          'aria-label': 'Source page',
+          value: state.newPage,
+          oninput: (e) => { state.newPage = e.target.value; },
+        }),
+        generateSelect(() => {
+          const value = state.newPage.trim().replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0];
+          return value ? toDaPath(value) : null;
+        })),
       notLinked ? h('button', { type: 'button', class: 'btn', disabled: state.busy, onclick: ACTIONS.linkAll }, `Link all (${notLinked})`) : null,
       h('button', { type: 'button', class: 'btn primary', disabled: state.busy, onclick: () => refresh() }, state.busy ? 'Checking…' : 'Check again')));
 }

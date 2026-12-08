@@ -2,7 +2,7 @@
 
 Prototype of a [DA](https://da.live) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
 
-Variations are still created by Coworker skills (`push-to-email`, `push-to-app`). This app does not generate content; it **stores the link** and **watches it**.
+Variations are created by Coworker skills (`push-to-email`, `push-to-app`). The app **starts** them (Create / update), **stores the link** and **watches it**.
 
 ```
  page /index.html ──(skill: push-to-email)──▶ /omnichannel/email/index.html
@@ -30,7 +30,20 @@ Variations are still created by Coworker skills (`push-to-email`, `push-to-app`)
 
 Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 
-**Re-sync** builds a prompt (`Use the push-to-email skill to re-sync the email channel from page / …`) and sends it to the Coworker chat (`actions.setPrompt`) or copies it to the clipboard. After the skill ran, press **Check again** and **Accept**.
+**Re-sync** builds a prompt (`Use the push-to-email skill to update the email channel from page / …`) and sends it to the Coworker chat (`actions.setPrompt`) or copies it to the clipboard. After the skill ran, press **Check again** and **Accept**.
+
+## Create / update channel content
+
+A **Create / update…** dropdown sits on every source page group, and in the toolbar. In the toolbar it uses the page open in the editor (panel), or a page path you type (full app). Picking a channel sends a prompt for that channel's skill to the Coworker chat (or copies it): *create* if the page has no doc for that channel yet, *update* (overwrite the existing doc) if it does. Afterwards press **Check again**, then **Link** (new) or **Accept** (update).
+
+Channels come from a DA sheet `/.da/omni/channels.json` (`https://da.live/sheet#/<org>/<site>/.da/omni/channels`):
+
+| name | skill | prompt (optional) |
+|---|---|---|
+| app | push-to-app | |
+| email | push-to-email | |
+
+`prompt` overrides the default text; placeholders `{skill}`, `{channel}`, `{page}`, `{target}`. Without the sheet, channels found in existing docs are offered with `push-to-<channel>`. Re-sync uses the same skill.
 
 ## Relationship store
 

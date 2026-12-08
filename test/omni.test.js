@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
-  upsertLink, findLink, wordDiff, toSheet, readStore,
+  upsertLink, findLink, wordDiff, toSheet, readStore, readChannels, channelPrompt, resyncPrompt,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -126,4 +126,21 @@ test('word diff', () => {
   assert.deepEqual(wordDiff('a b c', 'a x c'), [
     { type: 'same', text: 'a ' }, { type: 'del', text: 'b' }, { type: 'add', text: 'x' }, { type: 'same', text: ' c' },
   ]);
+});
+
+test('channel config sheet: configured channels first, seen channels fall back to push-to-<name>', () => {
+  const sheet = { ':type': 'sheet', data: [{ name: 'email', skill: 'push-to-email' }, { name: 'sms', skill: '' }, { name: '' }] };
+  assert.deepEqual(readChannels(sheet, ['app', 'email', '?']).map((c) => `${c.name}:${c.skill}`), [
+    'email:push-to-email', 'sms:push-to-sms', 'app:push-to-app',
+  ]);
+  assert.deepEqual(readChannels(null, ['app']).map((c) => c.skill), ['push-to-app']);
+});
+
+test('channel prompt: create vs update, and custom template', () => {
+  const email = { name: 'email', skill: 'push-to-email', prompt: '' };
+  assert.match(channelPrompt(email, { page: '/index.html' }), /push-to-email skill to create the email channel from page \/\./);
+  assert.match(channelPrompt(email, { page: '/sell.html', target: '/omnichannel/email/sell.html' }), /update .* from page \/sell\. It overwrites \/omnichannel\/email\/sell\.html/);
+  const custom = { ...email, prompt: 'Run {skill} for {page} into {target}' };
+  assert.equal(channelPrompt(custom, { page: '/index.html' }), 'Run push-to-email for / into ');
+  assert.match(resyncPrompt({ channel: 'app', source: '/index.html', target: '/omnichannel/app/index.html' }, [{ name: 'app', skill: 'my-app-skill', prompt: '' }]), /my-app-skill/);
 });
