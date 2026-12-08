@@ -1,7 +1,7 @@
 import {
   STORE_PATH, STATES, readStore, findLink, createLink, upsertLink, removeLink, linkStatus,
   acceptCurrent, setUnlinked, resyncPrompt, nextAction, summary, byUrgency, wordDiff,
-  toPagePath, skillFor,
+  toPagePath, skillFor, toSheet,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -140,7 +140,7 @@ async function updateStore(change, message) {
   render();
   try {
     const fresh = readStore(await state.backend.readJson(STORE_PATH));
-    await state.backend.writeJson(STORE_PATH, change(fresh));
+    await state.backend.writeJson(STORE_PATH, toSheet(change(fresh)));
     await refresh(message);
   } catch (error) {
     state.busy = false;

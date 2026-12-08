@@ -41,9 +41,45 @@ export function emptyStore() {
   return { version: STORE_VERSION, links: [] };
 }
 
+// Stored as a DA sheet (one row per link, all values strings) so it opens in da.live/sheet.
+// Readable columns first; `snapshot` holds the block hashes and text as JSON.
+const fromRow = (row) => ({
+  id: row.target,
+  target: row.target,
+  channel: row.channel,
+  schema: row.schema,
+  source: row.source,
+  blocks: row.snapshot ? JSON.parse(row.snapshot) : [],
+  targetHash: row.targetHash,
+  linkedAt: row.linkedAt,
+  syncedAt: row.syncedAt,
+  unlinked: row.unlinked === 'true',
+  ...(row.unlinkedAt ? { unlinkedAt: row.unlinkedAt } : {}),
+});
+
+export function toSheet(store) {
+  const data = store.links.map((link) => ({
+    target: link.target,
+    channel: link.channel,
+    source: link.source,
+    sourceBlocks: link.blocks.map((block) => block.key).join(', '),
+    unlinked: String(Boolean(link.unlinked)),
+    unlinkedAt: link.unlinkedAt ?? '',
+    syncedAt: link.syncedAt ?? '',
+    linkedAt: link.linkedAt ?? '',
+    schema: link.schema ?? '',
+    targetHash: link.targetHash ?? '',
+    snapshot: JSON.stringify(link.blocks),
+  }));
+  return {
+    total: data.length, limit: data.length, offset: 0, data, ':type': 'sheet',
+  };
+}
+
 export function readStore(json) {
-  if (!json || !Array.isArray(json.links)) return emptyStore();
-  return { version: json.version ?? STORE_VERSION, links: json.links };
+  if (Array.isArray(json?.data)) return { version: STORE_VERSION, links: json.data.map(fromRow) };
+  if (Array.isArray(json?.links)) return { version: json.version ?? STORE_VERSION, links: json.links };
+  return emptyStore();
 }
 
 export const findLink = (store, target) => store.links.find((link) => link.target === target);

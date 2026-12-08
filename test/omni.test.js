@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
-  upsertLink, findLink, wordDiff,
+  upsertLink, findLink, wordDiff, toSheet, readStore,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -110,6 +110,16 @@ test('store upsert replaces by target', () => {
   store = upsertLink(store, { ...link, syncedAt: 't2' });
   assert.equal(store.links.length, 1);
   assert.equal(findLink(store, link.target).syncedAt, 't2');
+});
+
+test('store round-trips through DA sheet format and reads the old format', () => {
+  const { link } = linkFor(page(), emailHtml(page()));
+  const store = upsertLink(emptyStore(), setUnlinked(link, true));
+  const sheet = JSON.parse(JSON.stringify(toSheet(store)));
+  assert.equal(sheet[':type'], 'sheet');
+  assert.ok(Object.values(sheet.data[0]).every((value) => typeof value === 'string'));
+  assert.deepEqual(readStore(sheet), store);
+  assert.deepEqual(readStore({ version: 1, links: [link] }).links, [link]);
 });
 
 test('word diff', () => {

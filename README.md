@@ -34,25 +34,15 @@ Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 
 ## Relationship store
 
-`/.da/omni/links.json` in the content repo:
+`/.da/omni/links.json` in the content repo, as a DA sheet (open it at
+`https://da.live/sheet#/<org>/<site>/.da/omni/links`). One row per channel doc, all values strings:
 
-```json
-{
-  "version": 1,
-  "links": [{
-    "id": "…",
-    "target": "/omnichannel/email/index.html",
-    "channel": "email",
-    "schema": "channel-email",
-    "source": "/index.html",
-    "blocks": [{ "key": "hp-hero", "name": "hp-hero", "variant": null, "hash": "…", "text": "…" }],
-    "targetHash": "…",
-    "linkedAt": "…",
-    "syncedAt": "…",
-    "unlinked": false
-  }]
-}
-```
+| target | channel | source | sourceBlocks | unlinked | unlinkedAt | syncedAt | linkedAt | schema | targetHash | snapshot |
+|---|---|---|---|---|---|---|---|---|---|---|
+| /omnichannel/email/index.html | email | /index.html | hp-hero, hp-stats | false | | … | … | channel-email | … | `[{"key":"hp-hero","hash":"…","text":"…"}]` |
+
+`snapshot` holds the hash and text of each source block at the last sync (used for change detection and the diff);
+`targetHash` is the hash of the channel doc at the last sync. The older `{ version, links: [...] }` JSON is still read.
 
 ## Setup
 
