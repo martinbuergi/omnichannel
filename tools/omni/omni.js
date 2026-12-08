@@ -141,7 +141,7 @@ async function refresh(message) {
       await updateStore((store) => pending.reduce((acc, row) => upsertLink(acc, baselinePending(
         findLink(acc, row.target) ?? row.link,
         { doc: row.doc, sourceBlocks: foundOnly(row), targetHash: row.doc.hash },
-      )), store), message ?? { tone: 'positive', text: `Took the baseline for ${pending.length} link${pending.length === 1 ? '' : 's'} created by a skill.` });
+      )), store), message ?? { tone: 'positive', text: `Now tracking ${pending.length === 1 ? 'the channel doc' : `${pending.length} channel docs`} a skill just created or updated. Changes to the page or the doc from here on will show up.` });
       return;
     }
     state.checkedAt = new Date().toISOString();
