@@ -1,4 +1,4 @@
-# Omnichannel links
+# Omnichannel
 
 Prototype of a [DA](https://da.live) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
 

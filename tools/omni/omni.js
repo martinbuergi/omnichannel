@@ -436,7 +436,7 @@ function render() {
   app.replaceChildren(...[
     h('header', { class: 'top' },
       h('div', {},
-        h('h1', {}, 'Omnichannel links'),
+        h('h1', {}, 'Omnichannel'),
         h('p', { class: 'muted' }, state.backend?.label ?? '', state.checkedAt ? ` · checked ${formatDate(state.checkedAt)}` : '', ` · links in ${STORE_PATH}`))),
     state.backend ? toolbar() : null,
     state.message ? h('p', { class: `message ${state.message.tone}`, role: 'status' }, state.message.text) : null,
