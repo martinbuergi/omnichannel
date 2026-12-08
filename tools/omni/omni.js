@@ -382,7 +382,7 @@ function toolbar() {
       h('select', { onchange: (e) => { state.filter = e.target.value; render(); }, 'aria-label': 'Filter' },
         [['all', 'All'], ['action', 'Needs action'], ...channels.map((c) => [c, `Channel: ${c}`])]
           .map(([value, label]) => h('option', { value, selected: state.filter === value }, label))),
-      state.focus ? generateSelect(state.focus) : h('span', { class: 'new-page' },
+      h('span', { class: 'new-page' },
         h('input', {
           type: 'text',
           placeholder: 'Page, e.g. /products',
@@ -448,6 +448,7 @@ async function connectDa() {
   if (pagePath) {
     state.focus = pagePath.endsWith('.html') ? pagePath : `${pagePath}.html`;
     state.showAll = false;
+    state.newPage = toPagePath(state.focus);
   }
   return createDaBackend({
     ...site,

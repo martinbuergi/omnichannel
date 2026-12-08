@@ -34,7 +34,7 @@ Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 
 ## Create / update channel content
 
-A **Create / update…** dropdown sits on every source page group, and in the toolbar. In the toolbar it uses the page open in the editor (panel), or a page path you type (full app). Picking a channel sends a prompt for that channel's skill to the Coworker chat (or copies it): *create* if the page has no doc for that channel yet, *update* (overwrite the existing doc) if it does. Afterwards press **Check again**, then **Link** (new) or **Accept** (update).
+A **Create / update…** dropdown sits on every source page group, and in the toolbar. In the toolbar it uses the page in the field next to it (prefilled with the page open in the editor). Picking a channel sends a prompt for that channel's skill to the Coworker chat (or copies it): *create* if the page has no doc for that channel yet, *update* (overwrite the existing doc) if it does. Afterwards press **Check again**, then **Link** (new) or **Accept** (update).
 
 Channels come from a DA sheet `/.da/omni/channels.json` (`https://da.live/sheet#/<org>/<site>/.da/omni/channels`):
 
