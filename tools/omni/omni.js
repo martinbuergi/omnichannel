@@ -1,7 +1,7 @@
 import {
   STORE_PATH, STATES, readStore, findLink, createLink, upsertLink, removeLink, linkStatus,
   acceptCurrent, setUnlinked, resyncPrompt, nextAction, summary, byUrgency, wordDiff,
-  toPagePath, toDaPath, toSheet, baselinePending, CHANNELS_PATH, readChannels, channelSkill, channelPrompt,
+  toPagePath, toDaPath, toSheet, baselinePending, CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -207,21 +207,27 @@ const ACTIONS = {
   },
   // Create or update one channel doc for a page by asking Coworker to run the channel's skill.
   generate: async (page, name) => {
-    const channel = state.channels.find((c) => c.name === name);
-    if (!channel) return;
+    const all = name === '*';
+    const channels = all ? state.channels : state.channels.filter((c) => c.name === name);
+    if (!channels.length) return;
     if (!page) {
       state.message = { tone: 'notice', text: 'Enter the source page first, e.g. /products.' };
       render();
       return;
     }
-    const existing = state.rows.find((row) => row.source === page && row.channel === name);
-    const where = await state.backend.prompt(channelPrompt(channel, { page, target: existing?.target }));
-    const verb = existing ? 'Update' : 'Create';
+    const targets = Object.fromEntries(state.rows
+      .filter((row) => row.source === page)
+      .map((row) => [row.channel, row.target]));
+    const where = await state.backend.prompt(all
+      ? allChannelsPrompt(channels, { page, targets })
+      : channelPrompt(channels[0], { page, target: targets[name] }));
+    const what = all ? 'Create / update all' : `${targets[name] ? 'Update' : 'Create'} ${name}`;
+    const skills = channels.map((c) => c.skill).join(', ');
     state.message = {
       tone: 'informative',
       text: where === 'chat'
-        ? `${verb} request for ${name} put in the chat. Send it, then press Check again${existing ? ' and Accept' : ' and Link'}.`
-        : `${verb} request for ${name} copied. Paste it into Coworker (${channel.skill}), then press Check again${existing ? ' and Accept' : ' and Link'}.`,
+        ? `${what} request put in the chat. Send it; the skills link the docs. Then press Check again.`
+        : `${what} request copied. Paste it into Coworker (${skills}); the skills link the docs. Then press Check again.`,
     };
     render();
   },
@@ -350,6 +356,7 @@ function generateSelect(page, { disabled = false } = {}) {
     },
   },
   h('option', { value: '', selected: true }, 'Create / update…'),
+  state.channels.length > 1 ? h('option', { value: '*' }, `Create / update all (${state.channels.length} channels)`) : null,
   state.channels.map((c) => h('option', { value: c.name }, `${existing.has(c.name) ? 'Update' : 'Create'} ${c.name} (${c.skill})`)));
 }
 

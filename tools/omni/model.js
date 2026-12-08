@@ -234,6 +234,13 @@ export function channelPrompt(channel, { page, target } = {}) {
     : `Use the ${channel.skill} skill to create the ${channel.name} channel from page ${pagePath}. Save without asking.`;
 }
 
+// One prompt that runs every channel's skill for a page, one after another.
+export function allChannelsPrompt(channels, { page, targets = {} } = {}) {
+  if (channels.length === 1) return channelPrompt(channels[0], { page, target: targets[channels[0].name] });
+  const steps = channels.map((c, i) => `${i + 1}. ${channelPrompt(c, { page, target: targets[c.name] })}`);
+  return `Create or update every channel for page ${toPagePath(page)}. Run these one after another, without asking, and give one combined summary at the end:\n${steps.join('\n')}`;
+}
+
 export function resyncPrompt(link, channels) {
   const channel = channels?.find((c) => c.name === link.channel)
     ?? { name: link.channel, skill: skillFor(link.channel), prompt: '' };

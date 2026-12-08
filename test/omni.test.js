@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
-  upsertLink, findLink, wordDiff, toSheet, readStore, readChannels, channelPrompt, resyncPrompt, baselinePending,
+  upsertLink, findLink, wordDiff, toSheet, readStore, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -170,4 +170,12 @@ test('a link row written by a skill (no snapshot) is pending, survives a save, a
   assert.equal(full.linkedAt, '2026-12-01T00:00:00Z');
   assert.equal(linkStatus(full, now).state, 'in-sync');
   assert.notEqual(toSheet({ links: [full] }).data[0].snapshot, '');
+});
+
+test('create / update all: one numbered prompt, update for existing docs, create for new', () => {
+  const channels = [{ name: 'app', skill: 'push-to-app' }, { name: 'email', skill: 'push-to-email' }];
+  const text = allChannelsPrompt(channels, { page: '/index.html', targets: { email: '/omnichannel/email/index.html' } });
+  assert.match(text, /every channel for page \//);
+  assert.match(text, /1\. Use the push-to-app skill to create the app channel/);
+  assert.match(text, /2\. Use the push-to-email skill to update the email channel .* overwrites \/omnichannel\/email\/index\.html/);
 });
