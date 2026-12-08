@@ -58,9 +58,18 @@ Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 
 1. Install the [AEM Code Sync](https://github.com/apps/aem-code-sync) GitHub app on this repo. The app is then served from
    `https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`.
-2. Open it as a DA app on a content site:
+2. If the org uses the config service (the `martinbuergi` org does), register the site once, or every URL returns
+   `x-error: Missing configuration`:
+   ```
+   PUT https://admin.hlx.page/config/martinbuergi/sites/omnichannel.json
+   {"code":{"owner":"martinbuergi","repo":"omnichannel","source":{"type":"github","url":"https://github.com/martinbuergi/omnichannel"}},
+    "content":{"source":{"type":"markup","url":"https://content.da.live/martinbuergi/omnichannel/"}}}
+   ```
+   Then trigger a sync with `POST https://admin.hlx.page/code/martinbuergi/omnichannel/main/*`. The preview CDN may keep
+   serving a cached 404 for a few minutes.
+3. Open it as a DA app on a content site:
    `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/martinbuergi/zendesk`
-3. Optional, as an editor panel: add a row to the site's `library` sheet
+4. Optional, as an editor panel: add a row to the site's `library` sheet
    (`title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`). In the panel it shows the links of the open page only (toggle to show all).
 
 ## Demo / local development
