@@ -200,8 +200,8 @@ const ACTIONS = {
     state.message = {
       tone: 'informative',
       text: where === 'chat'
-        ? `Re-sync request put in the chat. Send it, then press Check again and Accept.`
-        : `Re-sync request copied. Paste it into Coworker (${channelSkill(state.channels, row.channel)}), then press Check again and Accept.`,
+        ? 'Re-sync request put in the chat. Send it, then press Check again.'
+        : `Re-sync request copied. Paste it into Coworker (${channelSkill(state.channels, row.channel)}), then press Check again.`,
     };
     render();
   },
@@ -251,6 +251,7 @@ const ACTION_LABELS = {
   link: 'Link',
   accept: 'Accept',
   resync: 'Re-sync',
+  override: 'Override from source',
   compare: 'Compare',
   unlink: 'Unlink',
   relink: 'Relink',
@@ -262,6 +263,7 @@ function rowActions(row) {
     'not-linked': ['link'],
     pending: ['forget'],
     'in-sync': ['unlink'],
+    'local-edits': ['override', 'unlink'],
     'source-changed': ['resync', 'compare', 'accept', 'unlink'],
     'both-changed': ['compare', 'resync', 'accept', 'unlink'],
     'target-edited': ['accept', 'resync', 'unlink'],
@@ -278,10 +280,11 @@ function rowActions(row) {
     title: {
       accept: 'Mark as in sync without changing any content. Use it when the channel doc is fine as it is.',
       resync: `Ask Coworker to run ${channelSkill(state.channels, row.channel)} again`,
+      override: `Discard the local edits: ask Coworker to regenerate the doc from the page with ${channelSkill(state.channels, row.channel)}`,
       unlink: 'Stop tracking changes from the source page',
       forget: 'Remove the link record',
     }[id],
-    onclick: () => ACTIONS[id](row),
+    onclick: () => ACTIONS[id === 'override' ? 'resync' : id](row),
   }, ACTION_LABELS[id]));
 }
 

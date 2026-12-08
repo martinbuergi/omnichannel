@@ -56,6 +56,7 @@ const fromRow = (row) => ({
   linkedAt: row.linkedAt,
   syncedAt: row.syncedAt,
   unlinked: row.unlinked === 'true',
+  ...(row.localEdits === 'true' ? { localEdits: true } : {}),
   ...(row.unlinkedAt ? { unlinkedAt: row.unlinkedAt } : {}),
 });
 
@@ -66,6 +67,7 @@ export function toSheet(store) {
     source: link.source,
     sourceBlocks: link.pending ? (link.sourceBlocks ?? '') : link.blocks.map((block) => block.key).join(', '),
     unlinked: String(Boolean(link.unlinked)),
+    localEdits: String(Boolean(link.localEdits)),
     unlinkedAt: link.unlinkedAt ?? '',
     syncedAt: link.syncedAt ?? '',
     linkedAt: link.linkedAt ?? '',
@@ -133,6 +135,7 @@ export const STATES = {
   unlinked: { label: 'Unlinked', tone: 'neutral', rank: 7 },
   'not-linked': { label: 'Not linked yet', tone: 'neutral', rank: 3 },
   pending: { label: 'Linked by skill', tone: 'informative', rank: 3 },
+  'local-edits': { label: 'Local edits', tone: 'informative', rank: 5 },
   checking: { label: 'Checking…', tone: 'neutral', rank: 8 },
   error: { label: 'Error', tone: 'negative', rank: 0 },
 };
@@ -165,6 +168,8 @@ export function linkStatus(link, current) {
   if (sourceChanged && targetChanged) state = 'both-changed';
   else if (sourceChanged) state = 'source-changed';
   else if (targetChanged) state = 'target-edited';
+  // Accepted by hand: the doc no longer is what the skill would generate from the page.
+  else if (link.localEdits) state = 'local-edits';
   return { state, changed, missing };
 }
 
@@ -176,6 +181,7 @@ export function acceptCurrent(link, current, now = new Date().toISOString()) {
     blocks: snapshot(link.blocks.map((block) => byKey.get(block.key) ?? block)),
     targetHash: current.targetHash,
     syncedAt: now,
+    localEdits: true,
   };
 }
 

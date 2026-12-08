@@ -23,6 +23,7 @@ Variations are created by Coworker skills (`push-to-email`, `push-to-app`). The 
 | Source changed | A block the doc was generated from changed on the page | **Re-sync** (prompt for the skill), **Compare**, **Accept** |
 | Edited in channel | Someone edited the channel doc by hand | Accept, or Re-sync to overwrite |
 | Both changed | Page and doc changed (e.g. after a re-sync) | Compare, Accept |
+| Local edits | Accepted by hand: the doc is kept as is and differs from what the skill would generate | **Override from source** (re-runs the skill), Unlink |
 | Source missing | Page or one of its blocks was deleted | Unlink / Forget |
 | Channel doc missing | The doc was deleted | Forget |
 | Unlinked | Detached on purpose; no longer tracked | Relink |
@@ -30,7 +31,7 @@ Variations are created by Coworker skills (`push-to-email`, `push-to-app`). The 
 
 Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 
-**Re-sync** builds a prompt (`Use the push-to-email skill to update the email channel from page / …`) and sends it to the Coworker chat (`actions.setPrompt`) or copies it to the clipboard. After the skill ran, press **Check again** and **Accept**.
+**Re-sync** builds a prompt (`Use the push-to-email skill to update the email channel from page / …`) and sends it to the Coworker chat (`actions.setPrompt`) or copies it to the clipboard. After the skill ran, press **Check again**; the skill re-registers the link, which clears *Local edits*.
 
 ## Create / update channel content
 
@@ -50,9 +51,9 @@ Channels come from a DA sheet `/.da/omni/channels.json` (`https://da.live/sheet#
 `/.da/omni/links.json` in the content repo, as a DA sheet (open it at
 `https://da.live/sheet#/<org>/<site>/.da/omni/links`). One row per channel doc, all values strings:
 
-| target | channel | source | sourceBlocks | unlinked | unlinkedAt | syncedAt | linkedAt | schema | targetHash | snapshot |
-|---|---|---|---|---|---|---|---|---|---|---|
-| /omnichannel/email/index.html | email | /index.html | hp-hero, hp-stats | false | | … | … | channel-email | … | `[{"key":"hp-hero","hash":"…","text":"…"}]` |
+| target | channel | source | sourceBlocks | unlinked | localEdits | unlinkedAt | syncedAt | linkedAt | schema | targetHash | snapshot |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /omnichannel/email/index.html | email | /index.html | hp-hero, hp-stats | false | false | | … | … | channel-email | … | `[{"key":"hp-hero","hash":"…","text":"…"}]` |
 
 `snapshot` holds the hash and text of each source block at the last sync (used for change detection and the diff);
 `targetHash` is the hash of the channel doc at the last sync. The older `{ version, links: [...] }` JSON is still read.

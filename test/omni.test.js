@@ -91,7 +91,7 @@ test('target edited, both changed, accept, missing, unlinked', () => {
   const resynced = emailHtml(edited);
   const now = current(edited, resynced, doc.used);
   assert.equal(linkStatus(link, now).state, 'both-changed');
-  assert.equal(linkStatus(acceptCurrent(link, now, 't1'), now).state, 'in-sync');
+  assert.equal(linkStatus(acceptCurrent(link, now, 't1'), now).state, 'local-edits');
 
   const noStats = current({ ...page(), stats: [] }, html, doc.used);
   noStats.sourceBlocks = noStats.sourceBlocks.map((b) => (b.name === 'hp-stats' ? { ...b, found: false } : b));
@@ -178,4 +178,23 @@ test('create / update all: one numbered prompt, update for existing docs, create
   assert.match(text, /every channel for page \//);
   assert.match(text, /1\. Use the push-to-app skill to create the app channel/);
   assert.match(text, /2\. Use the push-to-email skill to update the email channel .* overwrites \/omnichannel\/email\/index\.html/);
+});
+
+test('accept marks local edits; a skill re-run (pending row) clears them', () => {
+  const html = emailHtml(page());
+  const { doc, link } = linkFor(page(), html);
+  const handEdited = emailHtml(page(), 'Mail: ');
+  const now = current(page(), handEdited, doc.used);
+  const accepted = acceptCurrent(link, now, 't1');
+  assert.equal(linkStatus(accepted, now).state, 'local-edits');
+  const [row] = toSheet({ links: [accepted] }).data;
+  assert.equal(row.localEdits, 'true');
+  const reread = readStore({ ':type': 'sheet', data: [row] }).links[0];
+  assert.equal(linkStatus(reread, now).state, 'local-edits');
+  const edited = { ...page(), heroTitle: 'Again new' };
+  assert.equal(linkStatus(accepted, current(edited, handEdited, doc.used)).state, 'source-changed');
+
+  const pending = readStore({ ':type': 'sheet', data: [{ ...row, snapshot: '', targetHash: '' }] }).links[0];
+  const regenerated = baselinePending(pending, { doc, sourceBlocks: current(page(), html, doc.used).sourceBlocks, targetHash: doc.hash });
+  assert.equal(linkStatus(regenerated, current(page(), html, doc.used)).state, 'in-sync');
 });
