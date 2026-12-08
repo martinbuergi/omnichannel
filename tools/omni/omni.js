@@ -1,7 +1,7 @@
 import {
   STORE_PATH, STATES, readStore, findLink, createLink, upsertLink, removeLink, linkStatus,
   acceptCurrent, setUnlinked, resyncPrompt, nextAction, summary, byUrgency, wordDiff,
-  toPagePath, toDaPath, toSheet, CHANNELS_PATH, readChannels, channelSkill, channelPrompt,
+  toPagePath, toDaPath, toSheet, baselinePending, CHANNELS_PATH, readChannels, channelSkill, channelPrompt,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -101,14 +101,16 @@ async function loadRows() {
     const link = findLink(state.store, target);
     const doc = docs.get(target) ?? null;
     const source = link?.source ?? doc?.source;
-    const used = link?.blocks ?? doc?.used ?? [];
+    const used = (link && !link.pending ? link.blocks : null) ?? doc?.used ?? [];
     try {
       const pageBlocks = source ? await readPage(source) : null;
       const current = {
         sourceBlocks: pageBlocks ? matchBlocks(pageBlocks, used) : null,
         targetHash: doc?.hash ?? null,
       };
-      const status = link ? linkStatus(link, current) : { state: 'not-linked', changed: [], missing: [] };
+      let status = { state: 'not-linked', changed: [], missing: [] };
+      if (link?.pending) status = { state: doc ? 'pending' : 'target-missing', changed: [], missing: [] };
+      else if (link) status = linkStatus(link, current);
       return {
         target,
         source,
@@ -126,11 +128,22 @@ async function loadRows() {
   });
 }
 
+const foundOnly = (row) => (row.current.sourceBlocks ?? []).filter((block) => block.found);
+
 async function refresh(message) {
   state.busy = true;
   render();
   try {
     state.rows = (await loadRows()).sort(byUrgency);
+    const pending = state.rows.filter((row) => row.state === 'pending' && row.current.sourceBlocks);
+    if (pending.length) {
+      // Links written by a skill: take the baseline now, so they start as In sync.
+      await updateStore((store) => pending.reduce((acc, row) => upsertLink(acc, baselinePending(
+        findLink(acc, row.target) ?? row.link,
+        { doc: row.doc, sourceBlocks: foundOnly(row), targetHash: row.doc.hash },
+      )), store), message ?? { tone: 'positive', text: `Took the baseline for ${pending.length} link${pending.length === 1 ? '' : 's'} created by a skill.` });
+      return;
+    }
     state.checkedAt = new Date().toISOString();
     state.message = message ?? null;
   } catch (error) {
@@ -241,6 +254,7 @@ const ACTION_LABELS = {
 function rowActions(row) {
   const list = {
     'not-linked': ['link'],
+    pending: ['forget'],
     'in-sync': ['unlink'],
     'source-changed': ['resync', 'compare', 'accept', 'unlink'],
     'both-changed': ['compare', 'resync', 'accept', 'unlink'],

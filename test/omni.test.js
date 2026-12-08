@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
-  upsertLink, findLink, wordDiff, toSheet, readStore, readChannels, channelPrompt, resyncPrompt,
+  upsertLink, findLink, wordDiff, toSheet, readStore, readChannels, channelPrompt, resyncPrompt, baselinePending,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -148,4 +148,26 @@ test('channel prompt: create vs update, and custom template', () => {
 test('readStore skips the empty row the DA sheet editor leaves behind', () => {
   const sheet = { ':type': 'sheet', ':sheetname': 'data', data: [{ target: '', channel: '', snapshot: '' }] };
   assert.equal(readStore(sheet).links.length, 0);
+});
+
+test('a link row written by a skill (no snapshot) is pending, survives a save, and baselines to in sync', () => {
+  const row = {
+    target: '/omnichannel/email/index.html', channel: 'email', source: '/index.html', sourceBlocks: 'hp-hero, hp-stats',
+    unlinked: 'false', linkedAt: '2026-12-01T00:00:00Z', syncedAt: '2026-12-08T00:00:00Z', snapshot: '', targetHash: '',
+  };
+  const store = readStore({ ':type': 'sheet', data: [row] });
+  const [link] = store.links;
+  assert.equal(link.pending, true);
+  const [saved] = toSheet(store).data;
+  assert.equal(saved.snapshot, '');
+  assert.equal(saved.sourceBlocks, 'hp-hero, hp-stats');
+
+  const html = emailHtml(page());
+  const doc = parseChannelDoc(html, link.target, DOMParser);
+  const now = current(page(), html, doc.used);
+  const full = baselinePending(link, { doc, sourceBlocks: now.sourceBlocks, targetHash: doc.hash });
+  assert.equal(full.pending, undefined);
+  assert.equal(full.linkedAt, '2026-12-01T00:00:00Z');
+  assert.equal(linkStatus(full, now).state, 'in-sync');
+  assert.notEqual(toSheet({ links: [full] }).data[0].snapshot, '');
 });

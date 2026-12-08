@@ -34,7 +34,7 @@ Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 
 ## Create / update channel content
 
-A **Create / update…** dropdown sits on every source page group, and in the toolbar. In the full app the toolbar dropdown uses the page typed in the field next to it. In the editor panel there is just one dropdown, for the page that is open, and the panel lists only that page's channel docs. Picking a channel sends a prompt for that channel's skill to the Coworker chat (or copies it): *create* if the page has no doc for that channel yet, *update* (overwrite the existing doc) if it does. Afterwards press **Check again**, then **Link** (new) or **Accept** (update).
+A **Create / update…** dropdown sits on every source page group, and in the toolbar. In the full app the toolbar dropdown uses the page typed in the field next to it. In the editor panel there is just one dropdown, for the page that is open, and the panel lists only that page's channel docs. Picking a channel sends a prompt for that channel's skill to the Coworker chat (or copies it): *create* if the page has no doc for that channel yet, *update* (overwrite the existing doc) if it does. The skills register the link themselves (see below), so afterwards just press **Check again**.
 
 Channels come from a DA sheet `/.da/omni/channels.json` (`https://da.live/sheet#/<org>/<site>/.da/omni/channels`):
 
@@ -56,6 +56,8 @@ Channels come from a DA sheet `/.da/omni/channels.json` (`https://da.live/sheet#
 
 `snapshot` holds the hash and text of each source block at the last sync (used for change detection and the diff);
 `targetHash` is the hash of the channel doc at the last sync. The older `{ version, links: [...] }` JSON is still read.
+
+**Links registered by skills.** After saving, the `push-to-*` skills upsert their row (matched by `target`) with an empty `snapshot` and `targetHash`. The app shows such a row as *Linked by skill* and, on its next check, takes the baseline from the current page and doc and saves it, so the link starts as *In sync*. Caveat: the baseline is taken when the app next opens, not when the skill ran, so an edit in between is not detected.
 
 ## Setup
 

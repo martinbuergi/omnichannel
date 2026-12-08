@@ -50,6 +50,8 @@ const fromRow = (row) => ({
   schema: row.schema,
   source: row.source,
   blocks: row.snapshot ? JSON.parse(row.snapshot) : [],
+  // A skill registers a link without a snapshot; the app takes the baseline on its next check.
+  ...(row.snapshot ? {} : { pending: true, sourceBlocks: row.sourceBlocks ?? '' }),
   targetHash: row.targetHash,
   linkedAt: row.linkedAt,
   syncedAt: row.syncedAt,
@@ -62,14 +64,14 @@ export function toSheet(store) {
     target: link.target,
     channel: link.channel,
     source: link.source,
-    sourceBlocks: link.blocks.map((block) => block.key).join(', '),
+    sourceBlocks: link.pending ? (link.sourceBlocks ?? '') : link.blocks.map((block) => block.key).join(', '),
     unlinked: String(Boolean(link.unlinked)),
     unlinkedAt: link.unlinkedAt ?? '',
     syncedAt: link.syncedAt ?? '',
     linkedAt: link.linkedAt ?? '',
     schema: link.schema ?? '',
     targetHash: link.targetHash ?? '',
-    snapshot: JSON.stringify(link.blocks),
+    snapshot: link.pending ? '' : JSON.stringify(link.blocks),
   }));
   return {
     total: data.length, limit: data.length, offset: 0, data, ':type': 'sheet',
@@ -130,6 +132,7 @@ export const STATES = {
   'target-missing': { label: 'Channel doc missing', tone: 'negative', rank: 0 },
   unlinked: { label: 'Unlinked', tone: 'neutral', rank: 7 },
   'not-linked': { label: 'Not linked yet', tone: 'neutral', rank: 3 },
+  pending: { label: 'Linked by skill', tone: 'informative', rank: 3 },
   checking: { label: 'Checking…', tone: 'neutral', rank: 8 },
   error: { label: 'Error', tone: 'negative', rank: 0 },
 };
@@ -173,6 +176,22 @@ export function acceptCurrent(link, current, now = new Date().toISOString()) {
     blocks: snapshot(link.blocks.map((block) => byKey.get(block.key) ?? block)),
     targetHash: current.targetHash,
     syncedAt: now,
+  };
+}
+
+// Turn a link registered by a skill into a full link (snapshot of the current page and doc).
+export function baselinePending(link, { doc, sourceBlocks, targetHash }, now = new Date().toISOString()) {
+  const full = createLink({
+    doc: { ...doc, target: link.target }, sourceBlocks, targetHash, now,
+  });
+  return {
+    ...full,
+    channel: link.channel || full.channel,
+    source: link.source || full.source,
+    linkedAt: link.linkedAt || now,
+    syncedAt: link.syncedAt || now,
+    unlinked: link.unlinked,
+    ...(link.unlinkedAt ? { unlinkedAt: link.unlinkedAt } : {}),
   };
 }
 
