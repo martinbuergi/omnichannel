@@ -18,7 +18,6 @@ const state = {
   newPage: '',
   rows: [],
   focus: null, // DA path of the page open in the editor (panel mode)
-  showAll: true,
   filter: 'all',
   open: new Set(),
   busy: false,
@@ -314,10 +313,8 @@ function channelRow(row) {
 
 function visibleRows() {
   let rows = state.rows;
-  if (state.focus && !state.showAll) {
-    const focused = rows.filter((row) => row.source === state.focus || row.target === state.focus);
-    if (focused.length) rows = focused;
-  }
+  // Panel: only the page open in the editor (or the channel doc open in the editor).
+  if (state.focus) rows = rows.filter((row) => row.source === state.focus || row.target === state.focus);
   if (state.filter === 'action') rows = rows.filter((row) => nextAction(row.state) || ['source-missing', 'target-missing', 'error'].includes(row.state));
   else if (state.filter !== 'all') rows = rows.filter((row) => row.channel === state.filter);
   return rows;
@@ -344,7 +341,10 @@ function generateSelect(page, { disabled = false } = {}) {
 
 function table(rows) {
   if (!rows.length) {
-    return h('p', { class: 'empty' }, state.busy ? 'Loading…' : `No channel documents found under ${CHANNEL_ROOT}. Run a push-to-<channel> skill first.`);
+    if (state.busy) return h('p', { class: 'empty' }, 'Loading…');
+    return h('p', { class: 'empty' }, state.focus
+      ? 'No channel content for this page yet. Use Create… to generate it.'
+      : `No channel documents found under ${CHANNEL_ROOT}. Run a push-to-<channel> skill first.`);
   }
   const groups = new Map();
   rows.forEach((row) => {
@@ -357,7 +357,7 @@ function table(rows) {
       'Source page ',
       source.startsWith('/') ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : source,
       h('span', { class: 'muted small' }, ` · ${list.length} channel doc${list.length === 1 ? '' : 's'}`),
-      source.startsWith('/') ? h('span', { class: 'group-actions' }, generateSelect(source)) : null)),
+      source.startsWith('/') && !state.focus ? h('span', { class: 'group-actions' }, generateSelect(source)) : null)),
     ...list.flatMap(channelRow),
   ]);
   return h('table', { class: 'links' },
@@ -374,15 +374,10 @@ function toolbar() {
       Object.entries(sum.counts).sort(([a], [b]) => (STATES[a]?.rank ?? 9) - (STATES[b]?.rank ?? 9))
         .map(([key, count]) => badge(`${count} ${(STATES[key]?.label ?? key).toLowerCase()}`, STATES[key]?.tone))),
     h('div', { class: 'controls' },
-      state.focus ? h('label', { class: 'switch' }, h('input', {
-        type: 'checkbox',
-        checked: !state.showAll,
-        onchange: (e) => { state.showAll = !e.target.checked; render(); },
-      }), ' This page only') : null,
       h('select', { onchange: (e) => { state.filter = e.target.value; render(); }, 'aria-label': 'Filter' },
         [['all', 'All'], ['action', 'Needs action'], ...channels.map((c) => [c, `Channel: ${c}`])]
           .map(([value, label]) => h('option', { value, selected: state.filter === value }, label))),
-      h('span', { class: 'new-page' },
+      state.focus ? generateSelect(state.focus) : h('span', { class: 'new-page' },
         h('input', {
           type: 'text',
           placeholder: 'Page, e.g. /products',
@@ -447,8 +442,6 @@ async function connectDa() {
   const pagePath = ctx.path && !ctx.path.startsWith('/tools/') && ctx.path !== '/' ? ctx.path : null;
   if (pagePath) {
     state.focus = pagePath.endsWith('.html') ? pagePath : `${pagePath}.html`;
-    state.showAll = false;
-    state.newPage = toPagePath(state.focus);
   }
   return createDaBackend({
     ...site,
@@ -464,6 +457,7 @@ async function boot() {
   render();
   try {
     state.backend = mock ? createMockBackend() : await connectDa();
+    if (mock && params.get('page')) state.focus = toDaPath(params.get('page'));
   } catch (error) {
     state.message = { tone: 'negative', text: `${error.message} Showing demo data instead.` };
     state.backend = createMockBackend();

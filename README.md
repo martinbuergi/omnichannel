@@ -34,7 +34,7 @@ Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 
 ## Create / update channel content
 
-A **Create / update…** dropdown sits on every source page group, and in the toolbar. In the toolbar it uses the page in the field next to it (prefilled with the page open in the editor). Picking a channel sends a prompt for that channel's skill to the Coworker chat (or copies it): *create* if the page has no doc for that channel yet, *update* (overwrite the existing doc) if it does. Afterwards press **Check again**, then **Link** (new) or **Accept** (update).
+A **Create / update…** dropdown sits on every source page group, and in the toolbar. In the full app the toolbar dropdown uses the page typed in the field next to it. In the editor panel there is just one dropdown, for the page that is open, and the panel lists only that page's channel docs. Picking a channel sends a prompt for that channel's skill to the Coworker chat (or copies it): *create* if the page has no doc for that channel yet, *update* (overwrite the existing doc) if it does. Afterwards press **Check again**, then **Link** (new) or **Accept** (update).
 
 Channels come from a DA sheet `/.da/omni/channels.json` (`https://da.live/sheet#/<org>/<site>/.da/omni/channels`):
 
@@ -83,7 +83,7 @@ npm test           # model + parser tests (node:test, linkedom)
 npm start          # http://localhost:3333/tools/omni/omni.html?mock=1
 ```
 
-Outside of DA (or with `?mock=1`) the app runs on demo data stored in localStorage. Use **Demo: simulate changes** to edit the hero, edit an unlinked block, hand-edit the email, re-run the skills or delete a block.
+Outside of DA (or with `?mock=1`) the app runs on demo data stored in localStorage. Add `&page=/` to see the editor panel view. Use **Demo: simulate changes** to edit the hero, edit an unlinked block, hand-edit the email, re-run the skills or delete a block.
 
 ## Files
 
