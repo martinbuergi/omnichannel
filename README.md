@@ -57,11 +57,11 @@ Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 ## Setup
 
 1. Install the [AEM Code Sync](https://github.com/apps/aem-code-sync) GitHub app on this repo. The app is then served from
-   `https://main--omnichannel-links--martinbuergi.aem.live/tools/omni/omni.html`.
+   `https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`.
 2. Open it as a DA app on a content site:
-   `https://da.live/app/martinbuergi/omnichannel-links/tools/omni/omni#/martinbuergi/zendesk`
+   `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/martinbuergi/zendesk`
 3. Optional, as an editor panel: add a row to the site's `library` sheet
-   (`title: Omnichannel`, `path: https://main--omnichannel-links--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`). In the panel it shows the links of the open page only (toggle to show all).
+   (`title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`). In the panel it shows the links of the open page only (toggle to show all).
 
 ## Demo / local development
 
