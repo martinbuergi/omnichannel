@@ -1,0 +1,410 @@
+import {
+  STORE_PATH, STATES, readStore, findLink, createLink, upsertLink, removeLink, linkStatus,
+  acceptCurrent, setUnlinked, resyncPrompt, nextAction, summary, byUrgency, wordDiff,
+  toPagePath, skillFor,
+} from './model.js';
+import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
+import { createDaBackend } from './da.js';
+import { createMockBackend } from './mock.js';
+
+const CHANNEL_ROOT = '/omnichannel';
+const params = new URLSearchParams(window.location.search);
+const app = document.getElementById('app');
+
+const state = {
+  backend: null,
+  store: readStore(null),
+  rows: [],
+  focus: null, // DA path of the page open in the editor (panel mode)
+  showAll: true,
+  filter: 'all',
+  open: new Set(),
+  busy: false,
+  message: null,
+  checkedAt: null,
+};
+
+// ---------- tiny DOM helper ----------
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  Object.entries(attrs ?? {}).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === false) return;
+    if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+    else if (key === 'class') el.className = value;
+    else el.setAttribute(key, value === true ? '' : value);
+  });
+  kids.flat(Infinity).forEach((kid) => {
+    if (kid === null || kid === undefined || kid === false) return;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  });
+  return el;
+}
+
+const badge = (label, tone = 'neutral', title) => h('span', { class: `badge ${tone}`, title }, label);
+const stateBadge = (key) => {
+  const display = STATES[key] ?? { label: key, tone: 'neutral' };
+  return badge(display.label, display.tone);
+};
+
+const formatDate = (iso) => {
+  const time = Date.parse(iso ?? '');
+  if (Number.isNaN(time)) return '—';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(time);
+};
+
+async function pool(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next;
+      next += 1;
+      // eslint-disable-next-line no-await-in-loop
+      out[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+// ---------- data ----------
+async function loadRows() {
+  const { backend } = state;
+  state.store = readStore(await backend.readJson(STORE_PATH));
+  const paths = await backend.listDocs(CHANNEL_ROOT);
+  const docs = new Map();
+  await pool(paths, 4, async (path) => {
+    const html = await backend.read(path);
+    if (!html) return;
+    const doc = parseChannelDoc(html, path);
+    if (doc.isChannelDoc) docs.set(path, doc);
+  });
+
+  const targets = [...new Set([...docs.keys(), ...state.store.links.map((link) => link.target)])];
+  const pages = new Map();
+  const readPage = (path) => {
+    if (!pages.has(path)) {
+      pages.set(path, backend.read(path).then((html) => (html ? parsePage(html) : null)));
+    }
+    return pages.get(path);
+  };
+
+  return pool(targets, 4, async (target) => {
+    const link = findLink(state.store, target);
+    const doc = docs.get(target) ?? null;
+    const source = link?.source ?? doc?.source;
+    const used = link?.blocks ?? doc?.used ?? [];
+    try {
+      const pageBlocks = source ? await readPage(source) : null;
+      const current = {
+        sourceBlocks: pageBlocks ? matchBlocks(pageBlocks, used) : null,
+        targetHash: doc?.hash ?? null,
+      };
+      const status = link ? linkStatus(link, current) : { state: 'not-linked', changed: [], missing: [] };
+      return {
+        target,
+        source,
+        channel: link?.channel ?? doc?.channel ?? '?',
+        link,
+        doc,
+        current,
+        ...status,
+      };
+    } catch (error) {
+      return {
+        target, source, channel: link?.channel ?? doc?.channel ?? '?', link, doc, state: 'error', error: error.message, changed: [], missing: [],
+      };
+    }
+  });
+}
+
+async function refresh(message) {
+  state.busy = true;
+  render();
+  try {
+    state.rows = (await loadRows()).sort(byUrgency);
+    state.checkedAt = new Date().toISOString();
+    state.message = message ?? null;
+  } catch (error) {
+    state.message = { tone: 'negative', text: `Could not load: ${error.message}` };
+  }
+  state.busy = false;
+  render();
+}
+
+// Read-modify-write so a parallel save from another tab is not lost.
+async function updateStore(change, message) {
+  state.busy = true;
+  render();
+  try {
+    const fresh = readStore(await state.backend.readJson(STORE_PATH));
+    await state.backend.writeJson(STORE_PATH, change(fresh));
+    await refresh(message);
+  } catch (error) {
+    state.busy = false;
+    state.message = { tone: 'negative', text: error.message };
+    render();
+  }
+}
+
+const foundBlocks = (row) => (row.current.sourceBlocks ?? []).filter((block) => block.found);
+
+const ACTIONS = {
+  link: (row) => {
+    const blocks = foundBlocks(row);
+    const skipped = (row.current.sourceBlocks ?? []).filter((block) => !block.found).map((b) => b.key);
+    return updateStore(
+      (store) => upsertLink(store, createLink({ doc: row.doc, sourceBlocks: blocks, targetHash: row.doc.hash })),
+      { tone: skipped.length ? 'notice' : 'positive', text: `Linked ${row.target} to ${toPagePath(row.source)} (${blocks.length} block${blocks.length === 1 ? '' : 's'})${skipped.length ? `. Not on the page: ${skipped.join(', ')}` : ''}.` },
+    );
+  },
+  accept: (row) => updateStore(
+    (store) => upsertLink(store, acceptCurrent(findLink(store, row.target) ?? row.link, row.current)),
+    { tone: 'positive', text: `${row.target} marked as in sync.` },
+  ),
+  unlink: (row) => updateStore(
+    (store) => upsertLink(store, setUnlinked(findLink(store, row.target) ?? row.link, true)),
+    { tone: 'neutral', text: `${row.target} no longer follows ${toPagePath(row.source)}.` },
+  ),
+  relink: (row) => updateStore(
+    (store) => upsertLink(store, setUnlinked(findLink(store, row.target) ?? row.link, false)),
+    { tone: 'positive', text: `${row.target} follows ${toPagePath(row.source)} again.` },
+  ),
+  forget: (row) => updateStore(
+    (store) => removeLink(store, row.target),
+    { tone: 'neutral', text: `Removed the link for ${row.target}.` },
+  ),
+  resync: async (row) => {
+    const where = await state.backend.prompt(resyncPrompt(row.link ?? { ...row, source: row.source }));
+    state.message = {
+      tone: 'informative',
+      text: where === 'chat'
+        ? `Re-sync request put in the chat. Send it, then press Check again and Accept.`
+        : `Re-sync request copied. Paste it into Coworker (${skillFor(row.channel)}), then press Check again and Accept.`,
+    };
+    render();
+  },
+  compare: (row) => {
+    if (state.open.has(row.target)) state.open.delete(row.target);
+    else state.open.add(row.target);
+    render();
+  },
+  linkAll: () => {
+    const rows = state.rows.filter((row) => row.state === 'not-linked' && row.doc);
+    return updateStore(
+      (store) => rows.reduce((acc, row) => upsertLink(acc, createLink({
+        doc: row.doc, sourceBlocks: foundBlocks(row), targetHash: row.doc.hash,
+      })), store),
+      { tone: 'positive', text: `Linked ${rows.length} channel document${rows.length === 1 ? '' : 's'}.` },
+    );
+  },
+};
+
+const ACTION_LABELS = {
+  link: 'Link',
+  accept: 'Accept',
+  resync: 'Re-sync',
+  compare: 'Compare',
+  unlink: 'Unlink',
+  relink: 'Relink',
+  forget: 'Forget',
+};
+
+function rowActions(row) {
+  const list = {
+    'not-linked': ['link'],
+    'in-sync': ['unlink'],
+    'source-changed': ['resync', 'compare', 'accept', 'unlink'],
+    'both-changed': ['compare', 'resync', 'accept', 'unlink'],
+    'target-edited': ['accept', 'resync', 'unlink'],
+    'source-missing': ['compare', 'unlink', 'forget'],
+    'target-missing': ['forget'],
+    unlinked: ['relink', 'forget'],
+    error: [],
+  }[row.state] ?? [];
+  const primary = nextAction(row.state);
+  return list.map((id) => h('button', {
+    type: 'button',
+    class: `btn small${id === primary ? ' primary' : ''}${id === 'compare' && state.open.has(row.target) ? ' active' : ''}`,
+    disabled: state.busy || (id === 'link' && !row.doc),
+    title: {
+      accept: 'Take the current page and channel content as the new baseline',
+      resync: `Ask Coworker to run ${skillFor(row.channel)} again`,
+      unlink: 'Stop tracking changes from the source page',
+      forget: 'Remove the link record',
+    }[id],
+    onclick: () => ACTIONS[id](row),
+  }, ACTION_LABELS[id]));
+}
+
+// ---------- render ----------
+function diffView(before, after) {
+  return h('p', { class: 'diff' }, wordDiff(before, after).map((part) => (part.type === 'same'
+    ? part.text
+    : h(part.type === 'add' ? 'ins' : 'del', {}, part.text))));
+}
+
+function detail(row) {
+  const parts = [];
+  if (row.changed.length) {
+    parts.push(h('h4', {}, 'Changed on the page since the last sync'));
+    row.changed.forEach((change) => parts.push(h('div', { class: 'change' }, h('code', {}, change.key), diffView(change.before, change.after))));
+  }
+  if (row.missing.length) {
+    parts.push(h('h4', {}, 'No longer on the page'));
+    parts.push(h('p', {}, row.missing.map((key) => h('code', {}, key))));
+  }
+  if (row.state === 'both-changed') {
+    parts.push(h('p', { class: 'muted' }, 'The channel document changed as well. If it was re-synced, Accept. If it was edited by hand, Re-sync overwrites those edits.'));
+  }
+  if (!parts.length) parts.push(h('p', { class: 'muted' }, 'No block changes.'));
+  return h('tr', { class: 'detail' }, h('td', { colspan: 6 }, parts));
+}
+
+function channelRow(row) {
+  const { backend } = state;
+  const blocks = (row.link?.blocks ?? row.doc?.used ?? []).map((block) => block.key ?? (block.variant ? `${block.name}.${block.variant}` : block.name));
+  const changedKeys = new Set(row.changed.map((c) => c.key));
+  const missingKeys = new Set(row.missing);
+  const out = [h('tr', { class: `row state-${row.state}` },
+    h('td', {}, badge(row.channel, 'channel')),
+    h('td', { class: 'doc' }, h('a', { href: backend.formUrl(row.target), target: '_blank', rel: 'noopener' }, row.target),
+      row.doc?.title ? h('div', { class: 'muted small' }, row.doc.title) : null),
+    h('td', { class: 'blocks' }, blocks.map((key) => {
+      let tone = '';
+      if (changedKeys.has(key)) tone = 'changed';
+      else if (missingKeys.has(key)) tone = 'missing';
+      return h('code', { class: tone }, key);
+    })),
+    h('td', { class: 'status' }, stateBadge(row.state), row.error ? h('div', { class: 'muted small' }, row.error) : null),
+    h('td', { class: 'synced muted small' }, row.link ? formatDate(row.link.syncedAt) : '—'),
+    h('td', { class: 'actions' }, rowActions(row)))];
+  if (state.open.has(row.target)) out.push(detail(row));
+  return out;
+}
+
+function visibleRows() {
+  let rows = state.rows;
+  if (state.focus && !state.showAll) rows = rows.filter((row) => row.source === state.focus || row.target === state.focus);
+  if (state.filter === 'action') rows = rows.filter((row) => nextAction(row.state) || ['source-missing', 'target-missing', 'error'].includes(row.state));
+  else if (state.filter !== 'all') rows = rows.filter((row) => row.channel === state.filter);
+  return rows;
+}
+
+function table(rows) {
+  if (!rows.length) {
+    return h('p', { class: 'empty' }, state.busy ? 'Loading…' : `No channel documents found under ${CHANNEL_ROOT}. Run a push-to-<channel> skill first.`);
+  }
+  const groups = new Map();
+  rows.forEach((row) => {
+    const key = row.source ?? '(unknown source)';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  });
+  const body = [...groups.entries()].flatMap(([source, list]) => [
+    h('tr', { class: 'group' }, h('th', { colspan: 6 },
+      'Source page ',
+      source.startsWith('/') ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : source,
+      h('span', { class: 'muted small' }, ` · ${list.length} channel doc${list.length === 1 ? '' : 's'}`))),
+    ...list.flatMap(channelRow),
+  ]);
+  return h('table', { class: 'links' },
+    h('thead', {}, h('tr', {}, ['Channel', 'Channel document', 'Source blocks', 'Status', 'Last synced', ''].map((label) => h('th', {}, label)))),
+    h('tbody', {}, body));
+}
+
+function toolbar() {
+  const sum = summary(state.rows);
+  const notLinked = sum.counts['not-linked'] ?? 0;
+  const channels = [...new Set(state.rows.map((row) => row.channel))].sort();
+  return h('div', { class: 'toolbar' },
+    h('div', { class: 'chips' },
+      Object.entries(sum.counts).sort(([a], [b]) => (STATES[a]?.rank ?? 9) - (STATES[b]?.rank ?? 9))
+        .map(([key, count]) => badge(`${count} ${(STATES[key]?.label ?? key).toLowerCase()}`, STATES[key]?.tone))),
+    h('div', { class: 'controls' },
+      state.focus ? h('label', { class: 'switch' }, h('input', {
+        type: 'checkbox',
+        checked: !state.showAll,
+        onchange: (e) => { state.showAll = !e.target.checked; render(); },
+      }), ' This page only') : null,
+      h('select', { onchange: (e) => { state.filter = e.target.value; render(); }, 'aria-label': 'Filter' },
+        [['all', 'All'], ['action', 'Needs action'], ...channels.map((c) => [c, `Channel: ${c}`])]
+          .map(([value, label]) => h('option', { value, selected: state.filter === value }, label))),
+      notLinked ? h('button', { type: 'button', class: 'btn', disabled: state.busy, onclick: ACTIONS.linkAll }, `Link all (${notLinked})`) : null,
+      h('button', { type: 'button', class: 'btn primary', disabled: state.busy, onclick: () => refresh() }, state.busy ? 'Checking…' : 'Check again')));
+}
+
+function demoBar() {
+  const { simulate } = state.backend;
+  if (!simulate) return null;
+  return h('details', { class: 'demo' },
+    h('summary', {}, 'Demo: simulate changes'),
+    h('div', { class: 'demo-buttons' }, Object.entries(simulate).map(([label, fn]) => h('button', {
+      type: 'button',
+      class: 'btn small',
+      onclick: async () => {
+        fn();
+        state.backend.afterSimulate?.();
+        if (label === 'Reset demo') await state.backend.writeJson(STORE_PATH, null);
+        await refresh({ tone: 'informative', text: `Demo: ${label}.` });
+      },
+    }, label))));
+}
+
+function render() {
+  const rows = visibleRows();
+  app.replaceChildren(
+    h('header', { class: 'top' },
+      h('div', {},
+        h('h1', {}, 'Omnichannel links'),
+        h('p', { class: 'muted' }, state.backend?.label ?? '', state.checkedAt ? ` · checked ${formatDate(state.checkedAt)}` : '', ` · links in ${STORE_PATH}`))),
+    state.backend ? toolbar() : null,
+    state.message ? h('p', { class: `message ${state.message.tone}`, role: 'status' }, state.message.text) : null,
+    state.backend ? table(rows) : null,
+    state.backend ? demoBar() : null,
+  );
+}
+
+// ---------- boot ----------
+function siteFromHash() {
+  const [, org, repo] = window.location.hash.replace(/^#/, '').split('/');
+  return org && repo ? { org, repo } : null;
+}
+
+async function connectDa() {
+  const nx = params.get('nx') ? `https://${params.get('nx')}--da-nx--adobe.aem.live` : 'https://da.live';
+  const timeout = new Promise((_, reject) => { setTimeout(() => reject(new Error('No answer from DA after 8 seconds')), 8000); });
+  const { default: DA_SDK } = await Promise.race([import(`${nx}/nx/utils/sdk.js`), timeout]);
+  const sdk = await Promise.race([DA_SDK, timeout]);
+  const ctx = sdk.context ?? {};
+  const site = siteFromHash() ?? { org: params.get('org') ?? ctx.org, repo: params.get('repo') ?? ctx.repo };
+  if (!site.org || !site.repo) throw new Error('No site. Open with #/<org>/<site>.');
+  if (ctx.path) state.focus = ctx.path.endsWith('.html') ? ctx.path : `${ctx.path}.html`;
+  if (state.focus) state.showAll = false;
+  return createDaBackend({
+    ...site,
+    token: sdk.token,
+    daFetch: sdk.actions?.daFetch,
+    setPrompt: sdk.actions?.setPrompt,
+  });
+}
+
+async function boot() {
+  const inFrame = window.parent !== window;
+  const mock = params.has('mock') || !inFrame;
+  render();
+  try {
+    state.backend = mock ? createMockBackend() : await connectDa();
+  } catch (error) {
+    state.message = { tone: 'negative', text: `${error.message} Showing demo data instead.` };
+    state.backend = createMockBackend();
+  }
+  if (state.backend.mode === 'mock' && !state.message) {
+    state.message = { tone: 'informative', text: 'Demo mode: open this app from da.live to work on a real site.' };
+  }
+  await refresh(state.message);
+}
+
+boot();

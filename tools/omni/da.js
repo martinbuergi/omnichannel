@@ -1,0 +1,70 @@
+// Content backend: Document Authoring (admin.da.live) through the DA SDK.
+const DA = 'https://admin.da.live';
+
+const stripExt = (path) => path.replace(/\.html$/, '');
+
+export function createDaBackend({
+  org, repo, token, daFetch, setPrompt,
+}) {
+  const call = (url, opts = {}) => {
+    if (daFetch) return daFetch(url, opts);
+    const headers = { ...(opts.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+    return fetch(url, { ...opts, headers });
+  };
+  const site = `/${org}/${repo}`;
+  const relative = (full) => (full.startsWith(site) ? full.slice(site.length) : full);
+
+  async function list(folder) {
+    const res = await call(`${DA}/list${site}${folder}`);
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error(`List ${folder}: HTTP ${res.status}`);
+    const json = await res.json();
+    const items = Array.isArray(json) ? json : (json.items ?? []);
+    return items.map((item) => ({ path: relative(item.path), ext: item.ext ?? null }));
+  }
+
+  return {
+    mode: 'da',
+    org,
+    repo,
+    label: `${org}/${repo}`,
+    async listDocs(folder, depth = 4) {
+      const out = [];
+      const walk = async (path, level) => {
+        const items = await list(path);
+        await Promise.all(items.map(async (item) => {
+          if (item.ext === 'html') out.push(item.path);
+          else if (!item.ext && level < depth) await walk(item.path, level + 1);
+        }));
+      };
+      await walk(folder, 0);
+      return out.sort();
+    },
+    async read(path) {
+      const res = await call(`${DA}/source${site}${path}`, { cache: 'no-store' });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`Read ${path}: HTTP ${res.status}`);
+      return res.text();
+    },
+    async readJson(path) {
+      const text = await this.read(path);
+      return text ? JSON.parse(text) : null;
+    },
+    async writeJson(path, data) {
+      const body = new FormData();
+      body.append('data', new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const res = await call(`${DA}/source${site}${path}`, { method: 'POST', body });
+      if (!res.ok) throw new Error(`Save ${path}: HTTP ${res.status}`);
+    },
+    editUrl: (path) => `https://da.live/edit#${site}${stripExt(path)}`,
+    formUrl: (path) => `https://da.live/form#${site}${stripExt(path)}`,
+    async prompt(text) {
+      if (setPrompt) {
+        await setPrompt(text, { autoSend: false });
+        return 'chat';
+      }
+      await navigator.clipboard.writeText(text);
+      return 'clipboard';
+    },
+  };
+}

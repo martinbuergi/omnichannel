@@ -1,0 +1,93 @@
+# Omnichannel links
+
+Prototype of a [DA](https://da.live) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
+
+Variations are still created by Coworker skills (`push-to-email`, `push-to-app`). This app does not generate content; it **stores the link** and **watches it**.
+
+```
+ page /index.html ──(skill: push-to-email)──▶ /omnichannel/email/index.html
+   hp-hero  ◀───────────── link (hash per block) ──────────────┘
+   hp-stats
+   hp-cta.banner
+```
+
+## What it does
+
+1. **Discover**: lists every Structured Content document under `/omnichannel/**` that names a `sourcePage` (written by the skills), and the page blocks it was generated from (`order` / `sourceBlock` in the doc).
+2. **Link**: stores a snapshot (hash + text) of each source block and of the channel doc in `/.da/omni/links.json`.
+3. **Check**: compares the snapshot with the current page and doc:
+
+| Status | Meaning | Action |
+|---|---|---|
+| In sync | Nothing changed since the last sync | – |
+| Source changed | A block the doc was generated from changed on the page | **Re-sync** (prompt for the skill), **Compare**, **Accept** |
+| Edited in channel | Someone edited the channel doc by hand | Accept, or Re-sync to overwrite |
+| Both changed | Page and doc changed (e.g. after a re-sync) | Compare, Accept |
+| Source missing | Page or one of its blocks was deleted | Unlink / Forget |
+| Channel doc missing | The doc was deleted | Forget |
+| Unlinked | Detached on purpose; no longer tracked | Relink |
+| Not linked yet | Doc found, no relationship stored | Link |
+
+Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
+
+**Re-sync** builds a prompt (`Use the push-to-email skill to re-sync the email channel from page / …`) and sends it to the Coworker chat (`actions.setPrompt`) or copies it to the clipboard. After the skill ran, press **Check again** and **Accept**.
+
+## Relationship store
+
+`/.da/omni/links.json` in the content repo:
+
+```json
+{
+  "version": 1,
+  "links": [{
+    "id": "…",
+    "target": "/omnichannel/email/index.html",
+    "channel": "email",
+    "schema": "channel-email",
+    "source": "/index.html",
+    "blocks": [{ "key": "hp-hero", "name": "hp-hero", "variant": null, "hash": "…", "text": "…" }],
+    "targetHash": "…",
+    "linkedAt": "…",
+    "syncedAt": "…",
+    "unlinked": false
+  }]
+}
+```
+
+## Setup
+
+1. Install the [AEM Code Sync](https://github.com/apps/aem-code-sync) GitHub app on this repo. The app is then served from
+   `https://main--omnichannel-links--martinbuergi.aem.live/tools/omni/omni.html`.
+2. Open it as a DA app on a content site:
+   `https://da.live/app/martinbuergi/omnichannel-links/tools/omni/omni#/martinbuergi/zendesk`
+3. Optional, as an editor panel: add a row to the site's `library` sheet
+   (`title: Omnichannel`, `path: https://main--omnichannel-links--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`). In the panel it shows the links of the open page only (toggle to show all).
+
+## Demo / local development
+
+```sh
+npm install
+npm test           # model + parser tests (node:test, linkedom)
+npm start          # http://localhost:3333/tools/omni/omni.html?mock=1
+```
+
+Outside of DA (or with `?mock=1`) the app runs on demo data stored in localStorage. Use **Demo: simulate changes** to edit the hero, edit an unlinked block, hand-edit the email, re-run the skills or delete a block.
+
+## Files
+
+| File | |
+|---|---|
+| `tools/omni/model.js` | Store, hashing, status logic, word diff (no DOM) |
+| `tools/omni/parse.js` | Parses DA pages and channel docs |
+| `tools/omni/da.js` | DA admin API backend |
+| `tools/omni/mock.js` | Demo backend |
+| `tools/omni/omni.js` | UI |
+
+## Limitations / next steps
+
+- Block identity is "first block with that name (+ variant) on the page". Stable block IDs would make this robust.
+- A block counts as changed when any of its text, images or links change, even content the skill ignored.
+- The app can't tell whether a doc changed because of a re-sync or a hand edit → **Both changed** + Accept. Next: skills write the link themselves (source hashes in the doc meta or directly into `links.json`).
+- Per-field policies (`inherit` / `copy` / `channel`), read-only until detached.
+- "Also preview/publish linked content?" when publishing the page.
+- Approval (proposals) before a re-synced doc replaces the current one.

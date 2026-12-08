@@ -1,0 +1,15 @@
+{
+  "name": "omnichannel-links",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype DA app to manage relationships between pages and the channel content generated from them",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "npx --yes http-server -p 3333 -c-1 ."
+  },
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "linkedom": "^0.18.5"
+  }
+}

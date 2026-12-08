@@ -1,0 +1,197 @@
+// Pure logic: links, status, diff. No DOM, no network.
+
+export const STORE_PATH = '/.da/omni/links.json';
+export const STORE_VERSION = 1;
+
+// cyrb53: small, fast, stable string hash (hex).
+export function hash(str = '') {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+
+export const normalize = (text = '') => text.replace(/\s+/g, ' ').trim();
+
+// "/" → "/index.html", "/sell" → "/sell.html", "/docs/" → "/docs/index.html"
+export function toDaPath(page = '/') {
+  let path = page.trim() || '/';
+  if (!path.startsWith('/')) path = `/${path}`;
+  if (path.endsWith('/')) return `${path}index.html`;
+  return /\.[a-z0-9]+$/i.test(path.split('/').pop()) ? path : `${path}.html`;
+}
+
+// "/index.html" → "/", "/sell.html" → "/sell"
+export function toPagePath(daPath = '/index.html') {
+  const path = daPath.replace(/\.html$/, '');
+  return path.endsWith('/index') ? path.slice(0, -5) || '/' : path;
+}
+
+export const blockKey = ({ name, variant }) => (variant ? `${name}.${variant}` : name);
+
+export const skillFor = (channel) => `push-to-${channel}`;
+
+export function emptyStore() {
+  return { version: STORE_VERSION, links: [] };
+}
+
+export function readStore(json) {
+  if (!json || !Array.isArray(json.links)) return emptyStore();
+  return { version: json.version ?? STORE_VERSION, links: json.links };
+}
+
+export const findLink = (store, target) => store.links.find((link) => link.target === target);
+
+const snapshot = (blocks) => blocks.map(({
+  key, name, variant, hash: blockHash, text,
+}) => ({
+  key, name, variant: variant ?? null, hash: blockHash, text,
+}));
+
+// doc: parsed channel doc ({ target, channel, schema, sourcePage, used })
+// source: { blocks } matched source blocks (found ones only), target: { hash }
+export function createLink({
+  doc, sourceBlocks, targetHash, now = new Date().toISOString(),
+}) {
+  return {
+    id: doc.target,
+    target: doc.target,
+    channel: doc.channel,
+    schema: doc.schema,
+    source: toDaPath(doc.sourcePage),
+    blocks: snapshot(sourceBlocks),
+    targetHash,
+    linkedAt: now,
+    syncedAt: now,
+    unlinked: false,
+  };
+}
+
+export function upsertLink(store, link) {
+  const links = store.links.filter((each) => each.target !== link.target);
+  return { ...store, links: [...links, link].sort((a, b) => a.target.localeCompare(b.target)) };
+}
+
+export function removeLink(store, target) {
+  return { ...store, links: store.links.filter((link) => link.target !== target) };
+}
+
+export const STATES = {
+  'in-sync': { label: 'In sync', tone: 'positive', rank: 6 },
+  'source-changed': { label: 'Source changed', tone: 'notice', rank: 2 },
+  'target-edited': { label: 'Edited in channel', tone: 'informative', rank: 4 },
+  'both-changed': { label: 'Both changed', tone: 'negative', rank: 1 },
+  'source-missing': { label: 'Source missing', tone: 'negative', rank: 0 },
+  'target-missing': { label: 'Channel doc missing', tone: 'negative', rank: 0 },
+  unlinked: { label: 'Unlinked', tone: 'neutral', rank: 7 },
+  'not-linked': { label: 'Not linked yet', tone: 'neutral', rank: 3 },
+  checking: { label: 'Checking…', tone: 'neutral', rank: 8 },
+  error: { label: 'Error', tone: 'negative', rank: 0 },
+};
+
+// current: { sourceBlocks: [{ key, hash, text, found }] | null (page missing),
+//            targetHash: string | null (doc missing) }
+export function linkStatus(link, current) {
+  if (link.unlinked) return { state: 'unlinked', changed: [], missing: [] };
+  if (current.targetHash === null) return { state: 'target-missing', changed: [], missing: [] };
+  if (current.sourceBlocks === null) {
+    return { state: 'source-missing', changed: [], missing: link.blocks.map((b) => b.key) };
+  }
+  const byKey = new Map(current.sourceBlocks.map((block) => [block.key, block]));
+  const missing = [];
+  const changed = [];
+  link.blocks.forEach((before) => {
+    const now = byKey.get(before.key);
+    if (!now || now.found === false) {
+      missing.push(before.key);
+      return;
+    }
+    if (now.hash !== before.hash) {
+      changed.push({ key: before.key, before: before.text, after: now.text });
+    }
+  });
+  if (missing.length) return { state: 'source-missing', changed, missing };
+  const sourceChanged = changed.length > 0;
+  const targetChanged = current.targetHash !== link.targetHash;
+  let state = 'in-sync';
+  if (sourceChanged && targetChanged) state = 'both-changed';
+  else if (sourceChanged) state = 'source-changed';
+  else if (targetChanged) state = 'target-edited';
+  return { state, changed, missing };
+}
+
+// Take the current source and channel doc as the new baseline.
+export function acceptCurrent(link, current, now = new Date().toISOString()) {
+  const byKey = new Map(current.sourceBlocks.map((block) => [block.key, block]));
+  return {
+    ...link,
+    blocks: snapshot(link.blocks.map((block) => byKey.get(block.key) ?? block)),
+    targetHash: current.targetHash,
+    syncedAt: now,
+  };
+}
+
+export const setUnlinked = (link, unlinked, now = new Date().toISOString()) => ({
+  ...link,
+  unlinked,
+  ...(unlinked ? { unlinkedAt: now } : { unlinkedAt: undefined }),
+});
+
+export function resyncPrompt(link) {
+  const page = toPagePath(link.source);
+  return `Use the ${skillFor(link.channel)} skill to re-sync the ${link.channel} channel from page ${page}. `
+    + `It overwrites ${link.target}. Save without asking.`;
+}
+
+export const nextAction = (state) => ({
+  'source-changed': 'resync',
+  'both-changed': 'compare',
+  'target-edited': 'accept',
+  'not-linked': 'link',
+  unlinked: 'relink',
+}[state] ?? null);
+
+export function summary(rows) {
+  const counts = {};
+  rows.forEach((row) => { counts[row.state] = (counts[row.state] ?? 0) + 1; });
+  const needsAction = rows.filter((row) => ['source-changed', 'both-changed', 'source-missing', 'target-missing', 'not-linked'].includes(row.state)).length;
+  return { total: rows.length, counts, needsAction };
+}
+
+export const byUrgency = (a, b) => (STATES[a.state]?.rank ?? 9) - (STATES[b.state]?.rank ?? 9)
+  || a.target.localeCompare(b.target);
+
+// Word diff (LCS). Bounded: falls back to delete-all/add-all for very long texts.
+export function wordDiff(before = '', after = '') {
+  const a = before.split(/(\s+)/).filter(Boolean);
+  const b = after.split(/(\s+)/).filter(Boolean);
+  if (a.length * b.length > 400000) {
+    return [{ type: 'del', text: before }, { type: 'add', text: after }];
+  }
+  const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const out = [];
+  const push = (type, text) => {
+    const last = out[out.length - 1];
+    if (last && last.type === type) last.text += text;
+    else out.push({ type, text });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { push('same', a[i]); i += 1; j += 1; } else if (dp[i + 1][j] >= dp[i][j + 1]) { push('del', a[i]); i += 1; } else { push('add', b[j]); j += 1; }
+  }
+  while (i < a.length) { push('del', a[i]); i += 1; }
+  while (j < b.length) { push('add', b[j]); j += 1; }
+  return out;
+}

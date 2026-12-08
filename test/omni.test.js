@@ -1,0 +1,119 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DOMParser } from 'linkedom';
+import {
+  toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
+  upsertLink, findLink, wordDiff,
+} from '../tools/omni/model.js';
+import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
+import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
+
+const page = () => ({
+  heroTitle: 'The AI-first service company',
+  heroSubtitle: 'Resolve every issue',
+  stats: [['22K+', 'AI customers']],
+  ctaHeading: 'Start your free trial',
+  pricing: 'Plans start at $19',
+});
+
+const current = (pageState, docHtml, used, target = '/omnichannel/email/index.html') => ({
+  sourceBlocks: matchBlocks(parsePage(pageHtml(pageState), DOMParser), used),
+  targetHash: parseChannelDoc(docHtml, target, DOMParser).hash,
+});
+
+const linkFor = (pageState, docHtml, target = '/omnichannel/email/index.html') => {
+  const doc = parseChannelDoc(docHtml, target, DOMParser);
+  const now = current(pageState, docHtml, doc.used, target);
+  return { doc, link: createLink({ doc, sourceBlocks: now.sourceBlocks, targetHash: doc.hash, now: 't0' }) };
+};
+
+test('page paths', () => {
+  assert.equal(toDaPath('/'), '/index.html');
+  assert.equal(toDaPath('/sell'), '/sell.html');
+  assert.equal(toDaPath('/docs/'), '/docs/index.html');
+  assert.equal(toPagePath('/index.html'), '/');
+  assert.equal(toPagePath('/sell.html'), '/sell');
+});
+
+test('reads the blocks a channel doc uses, with variants', () => {
+  const doc = parseChannelDoc(emailHtml(page()), '/omnichannel/email/index.html', DOMParser);
+  assert.equal(doc.isChannelDoc, true);
+  assert.equal(doc.channel, 'email');
+  assert.equal(doc.source, '/index.html');
+  assert.deepEqual(doc.used, [
+    { name: 'hp-hero', variant: null },
+    { name: 'hp-stats', variant: null },
+    { name: 'hp-cta', variant: 'banner' },
+  ]);
+  const app = parseChannelDoc(appHtml(page()), '/omnichannel/app/index.html', DOMParser);
+  assert.deepEqual(app.used, [{ name: 'hp-hero', variant: null }]);
+});
+
+test('matches page blocks by name and variant', () => {
+  const blocks = parsePage(pageHtml(page()), DOMParser);
+  const [cta, quotes] = matchBlocks(blocks, [{ name: 'hp-cta', variant: 'banner' }, { name: 'hp-quotes' }]);
+  assert.equal(cta.found, true);
+  assert.equal(cta.key, 'hp-cta.banner');
+  assert.equal(quotes.found, false);
+});
+
+test('in sync right after linking', () => {
+  const html = emailHtml(page());
+  const { doc, link } = linkFor(page(), html);
+  assert.equal(link.blocks.length, 3);
+  assert.equal(linkStatus(link, current(page(), html, doc.used)).state, 'in-sync');
+});
+
+test('an edit to a block the doc does not use keeps it in sync', () => {
+  const html = emailHtml(page());
+  const { doc, link } = linkFor(page(), html);
+  const edited = { ...page(), pricing: 'Plans start at $29' };
+  assert.equal(linkStatus(link, current(edited, html, doc.used)).state, 'in-sync');
+});
+
+test('source changed, with the changed block and its text', () => {
+  const html = emailHtml(page());
+  const { doc, link } = linkFor(page(), html);
+  const edited = { ...page(), heroTitle: 'The AI-first company' };
+  const status = linkStatus(link, current(edited, html, doc.used));
+  assert.equal(status.state, 'source-changed');
+  assert.deepEqual(status.changed.map((c) => c.key), ['hp-hero']);
+  assert.match(status.changed[0].after, /The AI-first company/);
+});
+
+test('target edited, both changed, accept, missing, unlinked', () => {
+  const html = emailHtml(page());
+  const { doc, link } = linkFor(page(), html);
+  const handEdited = emailHtml(page(), 'Mail: ');
+  assert.equal(linkStatus(link, current(page(), handEdited, doc.used)).state, 'target-edited');
+
+  const edited = { ...page(), heroTitle: 'New title' };
+  const resynced = emailHtml(edited);
+  const now = current(edited, resynced, doc.used);
+  assert.equal(linkStatus(link, now).state, 'both-changed');
+  assert.equal(linkStatus(acceptCurrent(link, now, 't1'), now).state, 'in-sync');
+
+  const noStats = current({ ...page(), stats: [] }, html, doc.used);
+  noStats.sourceBlocks = noStats.sourceBlocks.map((b) => (b.name === 'hp-stats' ? { ...b, found: false } : b));
+  const missing = linkStatus(link, noStats);
+  assert.equal(missing.state, 'source-missing');
+  assert.deepEqual(missing.missing, ['hp-stats']);
+
+  assert.equal(linkStatus(link, { sourceBlocks: null, targetHash: 'x' }).state, 'source-missing');
+  assert.equal(linkStatus(link, { sourceBlocks: [], targetHash: null }).state, 'target-missing');
+  assert.equal(linkStatus(setUnlinked(link, true), now).state, 'unlinked');
+});
+
+test('store upsert replaces by target', () => {
+  const { link } = linkFor(page(), emailHtml(page()));
+  let store = upsertLink(emptyStore(), link);
+  store = upsertLink(store, { ...link, syncedAt: 't2' });
+  assert.equal(store.links.length, 1);
+  assert.equal(findLink(store, link.target).syncedAt, 't2');
+});
+
+test('word diff', () => {
+  assert.deepEqual(wordDiff('a b c', 'a x c'), [
+    { type: 'same', text: 'a ' }, { type: 'del', text: 'b' }, { type: 'add', text: 'x' }, { type: 'same', text: ' c' },
+  ]);
+});
