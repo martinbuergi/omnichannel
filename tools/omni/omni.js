@@ -450,10 +450,11 @@ async function connectDa() {
   const { default: DA_SDK } = await Promise.race([import(`${nx}/nx/utils/sdk.js`), timeout]);
   const sdk = await Promise.race([DA_SDK, timeout]);
   const ctx = sdk.context ?? {};
-  const site = siteFromHash() ?? { org: params.get('org') ?? ctx.org, repo: params.get('repo') ?? ctx.repo };
+  const hashSite = siteFromHash();
+  const site = hashSite ?? { org: params.get('org') ?? ctx.org, repo: params.get('repo') ?? ctx.repo };
   if (!site.org || !site.repo) throw new Error('No site. Open with #/<org>/<site>.');
-  // Only focus when DA opened the app for a page (panel mode); app-level context paths are ignored.
-  const pagePath = ctx.path && !ctx.path.startsWith('/tools/') && ctx.path !== '/' ? ctx.path : null;
+  // Panel mode: DA opened the app in the editor for a page. The full app is opened with #/<org>/<site>.
+  const pagePath = !hashSite && ctx.path && !ctx.path.startsWith('/tools/') && ctx.path !== '/' ? ctx.path : null;
   if (pagePath) {
     state.focus = pagePath.endsWith('.html') ? pagePath : `${pagePath}.html`;
   }
