@@ -251,7 +251,7 @@ const ACTION_LABELS = {
   link: 'Link',
   accept: 'Accept',
   resync: 'Re-sync',
-  override: 'Override from source',
+  override: 'Sync from source',
   compare: 'Compare',
   unlink: 'Unlink',
   relink: 'Relink',

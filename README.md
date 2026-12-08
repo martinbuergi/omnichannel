@@ -23,7 +23,7 @@ Variations are created by Coworker skills (`push-to-email`, `push-to-app`). The 
 | Source changed | A block the doc was generated from changed on the page | **Re-sync** (prompt for the skill), **Compare**, **Accept** |
 | Edited in channel | Someone edited the channel doc by hand | Accept, or Re-sync to overwrite |
 | Both changed | Page and doc changed (e.g. after a re-sync) | Compare, Accept |
-| Local edits | Accepted by hand: the doc is kept as is and differs from what the skill would generate | **Override from source** (re-runs the skill), Unlink |
+| Local edits | Accepted by hand: the doc is kept as is and differs from what the skill would generate | **Sync from source** (re-runs the skill), Unlink |
 | Source missing | Page or one of its blocks was deleted | Unlink / Forget |
 | Channel doc missing | The doc was deleted | Forget |
 | Unlinked | Detached on purpose; no longer tracked | Relink |
