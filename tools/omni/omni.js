@@ -287,7 +287,10 @@ function channelRow(row) {
 
 function visibleRows() {
   let rows = state.rows;
-  if (state.focus && !state.showAll) rows = rows.filter((row) => row.source === state.focus || row.target === state.focus);
+  if (state.focus && !state.showAll) {
+    const focused = rows.filter((row) => row.source === state.focus || row.target === state.focus);
+    if (focused.length) rows = focused;
+  }
   if (state.filter === 'action') rows = rows.filter((row) => nextAction(row.state) || ['source-missing', 'target-missing', 'error'].includes(row.state));
   else if (state.filter !== 'all') rows = rows.filter((row) => row.channel === state.filter);
   return rows;
@@ -355,7 +358,7 @@ function demoBar() {
 
 function render() {
   const rows = visibleRows();
-  app.replaceChildren(
+  app.replaceChildren(...[
     h('header', { class: 'top' },
       h('div', {},
         h('h1', {}, 'Omnichannel links'),
@@ -364,7 +367,7 @@ function render() {
     state.message ? h('p', { class: `message ${state.message.tone}`, role: 'status' }, state.message.text) : null,
     state.backend ? table(rows) : null,
     state.backend ? demoBar() : null,
-  );
+  ].filter(Boolean));
 }
 
 // ---------- boot ----------
@@ -381,8 +384,12 @@ async function connectDa() {
   const ctx = sdk.context ?? {};
   const site = siteFromHash() ?? { org: params.get('org') ?? ctx.org, repo: params.get('repo') ?? ctx.repo };
   if (!site.org || !site.repo) throw new Error('No site. Open with #/<org>/<site>.');
-  if (ctx.path) state.focus = ctx.path.endsWith('.html') ? ctx.path : `${ctx.path}.html`;
-  if (state.focus) state.showAll = false;
+  // Only focus when DA opened the app for a page (panel mode); app-level context paths are ignored.
+  const pagePath = ctx.path && !ctx.path.startsWith('/tools/') && ctx.path !== '/' ? ctx.path : null;
+  if (pagePath) {
+    state.focus = pagePath.endsWith('.html') ? pagePath : `${pagePath}.html`;
+    state.showAll = false;
+  }
   return createDaBackend({
     ...site,
     token: sdk.token,
