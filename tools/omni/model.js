@@ -448,3 +448,15 @@ export function addConfigEntries(config, site, host = APP_HOST, folders = [CHANN
   if (added.length && !out[':type']) out[':type'] = 'multi-sheet';
   return { config: out, added };
 }
+
+// ---------- preview / publish ----------
+// Paths for a page's Preview / Publish option: 'all' = the page and its channel docs,
+// 'docs' = only the channel docs, otherwise the one channel doc path. Docs that don't exist are left out.
+export function webPaths(rows, page, choice) {
+  const docs = [...new Set(rows
+    .filter((row) => row.doc && (row.source === page || row.target === page))
+    .map((row) => row.target))];
+  if (choice === 'all') return [page, ...docs.filter((path) => path !== page)];
+  if (choice === 'docs') return docs;
+  return docs.includes(choice) ? [choice] : [];
+}

@@ -156,3 +156,8 @@ header.top { display: flex; justify-content: space-between; align-items: center;
 .settings input.field-prompt { min-width: 220px; }
 .settings-actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .settings-actions .spacer { flex: 1; }
+
+.web-links { display: inline-flex; gap: 10px; margin-left: 8px; font-weight: 400; }
+td.doc .web-links { display: flex; margin: 2px 0 0; }
+.web-links a { text-decoration: none; }
+.web-links a:hover { text-decoration: underline; }

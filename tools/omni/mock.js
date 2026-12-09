@@ -80,6 +80,17 @@ export function createMockBackend({ storage = globalThis.localStorage, setPrompt
     async readConfig() { return state.config ?? { ':names': ['data', 'library'], data: { total: 0, limit: 0, offset: 0, data: [] }, library: { total: 0, limit: 0, offset: 0, data: [] } }; },
     async writeConfig(config) { state.config = config; persist(); },
     async listSkills() { return ['omni-link', 'push-to-app', 'push-to-email']; },
+    async status(path) { return state.web?.[path] ?? { preview: null, live: null }; },
+    async preview(path) {
+      state.web = state.web ?? {};
+      state.web[path] = { ...(state.web[path] ?? { live: null }), preview: { url: `#preview:${path}`, at: new Date().toUTCString() } };
+      persist();
+    },
+    async publish(path) {
+      await this.preview(path);
+      state.web[path].live = { url: `#live:${path}`, at: new Date().toUTCString() };
+      persist();
+    },
     editUrl: (path) => `#edit:${path}`,
     formUrl: (path) => `#form:${path}`,
     async prompt(text) {

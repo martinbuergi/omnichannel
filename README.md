@@ -92,7 +92,7 @@ The main action for each status is highlighted.
 - Status counters (e.g. `1 source changed`, `2 in sync`).
 - Filter: **All**, **Needs action** (source changed, both changed, edited in channel, missing, not linked, error), or one channel.
 - **Filter source pages** (full app only): shows pages whose path contains the text.
-- **Create / update…** (see below), **Link all**, **Check again**.
+- **Create / update…** (also Preview / Publish, see below), **Link all**, **Check again**.
 
 ## Create / update channel content
 
@@ -102,6 +102,14 @@ A **Create / update…** dropdown sits on every source page group and in the too
 - **Create / update all** sends one prompt that runs every channel's skill for the page, one after another, with one summary at the end.
 
 The skills save without asking and register the link, so afterwards just press **Check again**.
+
+### Preview and publish
+
+Once a page has channel docs, the same dropdown (then called **Create / update / publish…**) also has **Preview** and **Publish** options:
+- **page + all channel docs**, so the page and the content made from it go out together;
+- **all channel docs**, or one channel's doc.
+
+It uses the AEM admin API with your login, so you need preview / publish rights on the site. Publish previews first, so the latest version goes live. Each page and channel doc then shows **Preview ↗** and **Live ↗** links (hover for the date) once it has been previewed or published.
 
 ### Channel settings
 

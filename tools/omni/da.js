@@ -1,5 +1,6 @@
 // Content backend: Document Authoring (admin.da.live) through the DA SDK.
 const DA = 'https://admin.da.live';
+const AEM = 'https://admin.hlx.page';
 
 const stripExt = (path) => path.replace(/\.html$/, '');
 
@@ -12,6 +13,18 @@ export function createDaBackend({
     return fetch(url, { ...opts, headers });
   };
   const site = `/${org}/${repo}`;
+  // AEM admin API (preview / publish / status) for a DA path, e.g. /about.html → /about.
+  const aem = async (action, path, method = 'GET') => {
+    const url = `${AEM}/${action}/${org}/${repo}/main${stripExt(path)}`;
+    const res = token
+      ? await fetch(url, { method, headers: { Authorization: `Bearer ${token}` } })
+      : await call(url, { method });
+    if (!res.ok) {
+      const why = res.headers.get('x-error');
+      throw new Error(`${action === 'live' ? 'Publish' : action[0].toUpperCase() + action.slice(1)} ${path}: HTTP ${res.status}${why ? ` (${why})` : ''}`);
+    }
+    return res;
+  };
   const relative = (full) => (full.startsWith(site) ? full.slice(site.length) : full);
 
   async function list(folder) {
@@ -79,6 +92,18 @@ export function createDaBackend({
       body.append('config', JSON.stringify(config));
       const res = await call(`${DA}/config${site}/`, { method: 'POST', body });
       if (!res.ok) throw new Error(`Save site config: HTTP ${res.status}${res.status === 403 ? ' (you need config rights on the site)' : ''}`);
+    },
+    // Preview and live state of a path: { preview: { url, at } | null, live: { url, at } | null }.
+    async status(path) {
+      const json = await (await aem('status', path)).json();
+      const pick = (env) => (json[env]?.status === 200 ? { url: json[env].url, at: json[env].lastModified } : null);
+      return { preview: pick('preview'), live: pick('live') };
+    },
+    async preview(path) { await aem('preview', path, 'POST'); },
+    // Publishing takes the previewed version, so preview first.
+    async publish(path) {
+      await aem('preview', path, 'POST');
+      await aem('live', path, 'POST');
     },
     editUrl: (path) => `https://da.live/edit#${site}${stripExt(path)}`,
     formUrl: (path) => `https://da.live/form#${site}${stripExt(path)}`,

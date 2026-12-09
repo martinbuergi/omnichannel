@@ -4,7 +4,7 @@ import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
   upsertLink, findLink, wordDiff, toSheet, readStore, needsAction, nextAction, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
-  validateChannels, channelsSheet, channelFolders, addConfigEntries, configStatus, appHostFrom, missingEditorPaths,
+  validateChannels, channelsSheet, channelFolders, addConfigEntries, configStatus, appHostFrom, missingEditorPaths, webPaths,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -279,4 +279,17 @@ test('editor.path rules go into the first sheet, one per uncovered channel folde
   const fresh = addConfigEntries({}, site).config;
   assert.deepEqual(fresh[':names'], ['data', 'apps', 'library']);
   assert.equal(fresh.data.data[0].value, '/acme/web/omnichannel=https://da.live/form#');
+});
+
+test('webPaths picks the page and its existing channel docs', () => {
+  const rows = [
+    { source: '/index.html', target: '/omnichannel/email/index.html', doc: {} },
+    { source: '/index.html', target: '/omnichannel/app/index.html', doc: {} },
+    { source: '/index.html', target: '/omnichannel/sms/index.html', doc: null },
+    { source: '/about.html', target: '/omnichannel/email/about.html', doc: {} },
+  ];
+  assert.deepEqual(webPaths(rows, '/index.html', 'all'), ['/index.html', '/omnichannel/email/index.html', '/omnichannel/app/index.html']);
+  assert.deepEqual(webPaths(rows, '/index.html', 'docs'), ['/omnichannel/email/index.html', '/omnichannel/app/index.html']);
+  assert.deepEqual(webPaths(rows, '/index.html', '/omnichannel/app/index.html'), ['/omnichannel/app/index.html']);
+  assert.deepEqual(webPaths(rows, '/index.html', '/omnichannel/sms/index.html'), []);
 });

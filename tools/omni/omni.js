@@ -4,7 +4,7 @@ import {
   toPagePath, toDaPath, toSheet, baselinePending, blockKey,
   CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
   channelFolders, validateChannels, channelsSheet, defaultFolder, skillFor,
-  configStatus, addConfigEntries, appHostFrom,
+  configStatus, addConfigEntries, appHostFrom, webPaths,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -27,6 +27,7 @@ const state = {
   filter: 'all',
   sourceFilter: '',
   open: new Set(),
+  web: new Map(), // path → { preview: { url, at } | null, live: { url, at } | null }
   busy: false,
   message: null,
 };
@@ -163,6 +164,18 @@ async function refresh(message, { baseline = true } = {}) {
   }
   state.busy = false;
   render();
+  loadWeb();
+}
+
+// Preview / live state of the shown pages and channel docs, loaded after the table so it doesn't slow it down.
+async function loadWeb(paths) {
+  if (!state.backend?.status) return;
+  const list = paths ?? [...new Set(visibleRows().flatMap((row) => [row.source, row.doc ? row.target : null]))]
+    .filter((path) => path?.startsWith('/'));
+  await pool(list, 4, async (path) => {
+    try { state.web.set(path, await state.backend.status(path)); } catch { /* no links for this path */ }
+  });
+  render();
 }
 
 // Read-modify-write so a parallel save from another tab is not lost.
@@ -240,6 +253,25 @@ const ACTIONS = {
         : `${what} request copied. Paste it into your agent (${skills}); the skills link the docs. Then press Check again.`,
     };
     render();
+  },
+  // Preview or publish a page and/or its channel docs (AEM admin API).
+  web: async (kind, page, choice) => {
+    const paths = webPaths(state.rows, page, choice);
+    if (!paths.length) return;
+    const verb = kind === 'publish' ? 'Publish' : 'Preview';
+    state.busy = true;
+    state.message = { tone: 'informative', text: `${verb === 'Publish' ? 'Publishing' : 'Previewing'} ${paths.length === 1 ? paths[0] : `${paths.length} documents`}…` };
+    render();
+    const failed = [];
+    await pool(paths, 3, async (path) => {
+      try { await state.backend[kind](path); } catch (error) { failed.push(error.message); }
+    });
+    const done = paths.length - failed.length;
+    state.busy = false;
+    state.message = failed.length
+      ? { tone: 'negative', text: `${verb}ed ${done} of ${paths.length}. ${failed.join(' · ')}` }
+      : { tone: 'positive', text: `${verb === 'Publish' ? 'Published' : 'Previewed'} ${paths.length === 1 ? paths[0] : `${paths.length} documents`}.` };
+    await loadWeb(paths);
   },
   compare: (row) => {
     if (state.open.has(row.target)) state.open.delete(row.target);
@@ -492,6 +524,16 @@ function detail(row) {
   return h('tr', { class: 'detail' }, h('td', { colspan: 6 }, parts));
 }
 
+// "Preview ↗ · Live ↗" links once a path has been previewed or published.
+function webLinks(path) {
+  const web = state.web.get(path);
+  if (!web?.preview && !web?.live) return null;
+  const link = (env, label) => (web[env] ? h('a', {
+    href: web[env].url, target: '_blank', rel: 'noopener', title: `${label} ${formatDate(web[env].at)}`,
+  }, label === 'Previewed' ? 'Preview ↗' : 'Live ↗') : null);
+  return h('span', { class: 'web-links small' }, link('preview', 'Previewed'), link('live', 'Published'));
+}
+
 function channelRow(row) {
   const { backend } = state;
   const blocks = (row.link?.blocks ?? row.doc?.used ?? []).map((block) => block.key ?? blockKey(block));
@@ -500,7 +542,8 @@ function channelRow(row) {
   const out = [h('tr', { class: `row state-${row.state}` },
     h('td', {}, badge(row.channel, 'channel')),
     h('td', { class: 'doc' }, h('a', { href: backend.formUrl(row.target), target: '_blank', rel: 'noopener' }, row.target),
-      row.doc?.title ? h('div', { class: 'muted small' }, row.doc.title) : null),
+      row.doc?.title ? h('div', { class: 'muted small' }, row.doc.title) : null,
+      webLinks(row.target)),
     h('td', { class: 'blocks' }, blocks.map((key) => {
       let tone = '';
       if (changedKeys.has(key)) tone = 'changed';
@@ -525,24 +568,37 @@ function visibleRows() {
   return rows;
 }
 
-// "Create / update…" dropdown: one option per configured channel for the given page.
+// "Create / update…" dropdown: one option per configured channel for the given page,
+// plus Preview / Publish for the page and its channel docs (when the page is known).
 function generateSelect(page, { disabled = false } = {}) {
-  if (!state.channels.length) return null;
-  const existing = new Set(state.rows.filter((row) => page && row.source === page).map((row) => row.channel));
+  const known = typeof page === 'string' ? page : null;
+  const docs = known ? state.rows.filter((row) => row.doc && (row.source === known || row.target === known)) : [];
+  if (!state.channels.length && !docs.length) return null;
+  const existing = new Set(state.rows.filter((row) => known && row.source === known).map((row) => row.channel));
+  const isDoc = docs.some((row) => row.target === known);
+  const webGroup = (kind, label) => (docs.length ? h('optgroup', { label },
+    isDoc ? null : h('option', { value: `${kind}:all` }, `${label} page + ${docs.length === 1 ? 'channel doc' : `all ${docs.length} channel docs`}`),
+    docs.length > 1 ? h('option', { value: `${kind}:docs` }, `${label} all ${docs.length} channel docs`) : null,
+    docs.map((row) => h('option', { value: `${kind}:${row.target}` }, `${label} ${row.channel} doc`))) : null);
   return h('select', {
     class: 'generate',
-    'aria-label': 'Create or update channel content',
-    title: 'Ask the agent to run the channel skill for this page',
+    'aria-label': 'Create, update, preview or publish channel content',
+    title: 'Ask the agent to run a channel skill, or preview / publish the page and its channel docs',
     disabled: state.busy || disabled,
     onchange: (e) => {
-      const name = e.target.value;
+      const { value } = e.target;
       e.target.value = '';
-      ACTIONS.generate(typeof page === 'function' ? page() : page, name);
+      const [, kind, choice] = value.match(/^(preview|publish):(.+)$/) ?? [];
+      if (kind) ACTIONS.web(kind, known, choice);
+      else ACTIONS.generate(typeof page === 'function' ? page() : page, value);
     },
   },
-  h('option', { value: '', selected: true }, 'Create / update…'),
-  state.channels.length > 1 ? h('option', { value: '*' }, `Create / update all (${state.channels.length} channels)`) : null,
-  state.channels.map((c) => h('option', { value: c.name }, `${existing.has(c.name) ? 'Update' : 'Create'} ${c.name} (${c.skill})`)));
+  h('option', { value: '', selected: true }, docs.length ? 'Create / update / publish…' : 'Create / update…'),
+  state.channels.length ? h('optgroup', { label: 'Create / update' },
+    state.channels.length > 1 ? h('option', { value: '*' }, `Create / update all (${state.channels.length} channels)`) : null,
+    state.channels.map((c) => h('option', { value: c.name }, `${existing.has(c.name) ? 'Update' : 'Create'} ${c.name} (${c.skill})`))) : null,
+  webGroup('preview', 'Preview'),
+  webGroup('publish', 'Publish'));
 }
 
 function table(rows) {
@@ -564,6 +620,7 @@ function table(rows) {
       'Source page ',
       source.startsWith('/') ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : source,
       h('span', { class: 'muted small' }, ` · ${list.length} channel doc${list.length === 1 ? '' : 's'}`),
+      source.startsWith('/') ? webLinks(source) : null,
       source.startsWith('/') && !state.focus ? h('span', { class: 'group-actions' }, generateSelect(source)) : null)),
     ...list.flatMap(channelRow),
   ]);
