@@ -131,8 +131,8 @@ If a check in the draft fails (e.g. a required field is empty), fix the draft's 
 
 Report these with the exact fix; do not try to change them.
 
-- **Install the drafted skills** (`/.da/skills/push-to-<name>.md`) in the agent, so the app's **Create / update…** can run them. In Coworker: add them to the site's skills.
-- **omni-link** not installed: install [`omni-link`](https://github.com/martinbuergi/omnichannel/blob/main/skills/omni-link/SKILL.md).
+- **Install the drafted skills** in the user's agent, so the app's **Create / update…** can run them. Hand each one over as a download (see *Download* below).
+- **omni-link** not installed: give the download link [`omni-link/SKILL.md`](https://raw.githubusercontent.com/martinbuergi/omnichannel/main/skills/omni-link/SKILL.md) (source: [GitHub](https://github.com/martinbuergi/omnichannel/blob/main/skills/omni-link/SKILL.md)).
 - **Editor panel** (you cannot read the site config, so always mention it unless the user says it is there): in `https://da.live/config#/<org>/<site>/`, add to the `library` sheet `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
 - **Permissions**: if a write failed, the user needs write access there (authors: `/.da/omni/links.json` and the channel folders; admins: `/.da/omni/channels.json`).
 
@@ -144,13 +144,22 @@ Channels: email (push-to-email → /omnichannel/email), app (push-to-app → /om
 Created: schema channel-app, skill draft push-to-app, first doc /omnichannel/app/index.html (linked to /index.html)
 
 To do:
-- Install the skill draft push-to-app (/.da/skills/push-to-app.md) and review its field mapping
+- Install the skill push-to-app (download below) and review its field mapping
 - Add the editor panel: …
 
 Open the app: https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>
 ```
 
-Leave out lines that do not apply. When no channel was created, end with a *Try it* prompt for the first ready channel: `Use the push-to-<name> skill to create the <name> channel from page /index.html. Save it in the folder /omnichannel/<name>. Save without asking.`
+Leave out lines that do not apply.
+
+### Download
+
+After the report, hand over every skill drafted in this run as a file the user can add to their agent:
+
+- If you can attach or write files, attach it as `push-to-<name>/SKILL.md` (a folder with one `SKILL.md`, the usual skill layout).
+- Otherwise print the whole file in one fenced `markdown` block headed `push-to-<name>/SKILL.md`, so it can be copied as is.
+
+Also say it is saved on the site at `/.da/skills/push-to-<name>.md`. Do the same for a draft from an earlier run if the user asks for it. When no channel was created, end with a *Try it* prompt for the first ready channel: `Use the push-to-<name> skill to create the <name> channel from page /index.html. Save it in the folder /omnichannel/<name>. Save without asking.`
 
 ---
 

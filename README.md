@@ -28,7 +28,7 @@ What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). Th
 
 - **Site with channel skills**: it finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5) and creates the link sheet. No questions.
 - **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, drafts the skill `/.da/skills/push-to-<name>.md` from the template, adds the channel to the settings, and builds the first channel doc from the example page and links it.
-- It ends with what is left: install the drafted skills in the agent (and review their field mapping), add the editor panel (step 2), and any permission problems.
+- It ends with what is left: install the drafted skills in the agent (it hands each one over as a `push-to-<name>/SKILL.md` download, or as a copyable block if the agent cannot attach files; review its field mapping), add the editor panel (step 2), and any permission problems.
 
 Safe to run again: it only adds what is missing. The manual steps:
 
