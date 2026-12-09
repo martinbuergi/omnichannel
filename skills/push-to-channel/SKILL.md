@@ -106,7 +106,7 @@ Use the **omni-link** skill with operation `link`:
 | `source` | the source page path with `.html`, e.g. `/index.html` |
 | `sourceBlocks` | the picked block names from step 2, comma-separated |
 
-Do not write `/.da/omni/links.json` yourself. If omni-link is not available or fails, still finish and say in the summary that the user should press **Link** in the Omnichannel app.
+If you cannot call omni-link as a skill, `content_read` `/.da/skills/omni-link.md` and follow its `link` steps yourself (they are the only rules for writing `/.da/omni/links.json`). If that also fails, still finish and say in the summary that the user should press **Link** in the Omnichannel app.
 
 ## 7. Summary
 

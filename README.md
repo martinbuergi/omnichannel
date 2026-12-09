@@ -121,7 +121,7 @@ Four kinds of agent skills work with the app. Templates are in [`skills/`](skill
 | [`omni-setup`](skills/omni-setup/SKILL.md) | Quick setup of a site (see *Set up a site*); on a new site it also creates schemas, skill drafts and the first docs | `channels.json`, an empty `links.json`, new `channel-<name>` schemas, `/.da/skills/push-to-<name>.md` drafts, first channel docs |
 | brand governance (Experience Context) | Provides the channel's writing rules | nothing |
 
-A channel skill never writes `links.json` itself. After saving it calls **omni-link** with `link`, passing `target`, `channel`, `schema`, `source` and `sourceBlocks`. omni-link upserts the row (matched by `target`) with empty `snapshot` and `targetHash`, and resets `localEdits`. So the store format lives in one place, and a new channel needs no link logic.
+A channel skill never writes `links.json` itself. After saving it calls **omni-link** with `link`, passing `target`, `channel`, `schema`, `source` and `sourceBlocks`. omni-link upserts the row (matched by `target`) with empty `snapshot` and `targetHash`, and resets `localEdits`. So the store format lives in one place, and a new channel needs no link logic. If the agent cannot call omni-link as a skill mid-run (seen in Coworker), the channel skill reads `/.da/skills/omni-link.md` and follows its `link` steps, so the rules still live in one file.
 
 On its next check the app sees the empty snapshot (*Linked by skill*), takes the snapshot from the current page and doc, and saves it, so the link starts as *In sync*. Caveat: the snapshot is taken when the app next opens, not when the skill ran, so an edit made in between is not detected.
 
