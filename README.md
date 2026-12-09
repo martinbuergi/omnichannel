@@ -36,7 +36,7 @@ You need an agent that can read and write EW content (e.g. Coworker in EW, or an
 Safe to run again: it only adds what is missing. The manual steps:
 
 1. **Open the full app**: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`. It works right away; with no channel docs yet the table is empty.
-2. **Add the app to Apps and the editor** (optional, recommended). Easiest: open the full app. If rows are missing it shows **Add to Apps and editor** at the top (also under **Settings**); one click adds them (needs config rights on the site; it only adds what is missing). Or by hand, in the site's EW config (`https://da.live/config#/<org>/<site>/`):
+2. **Add the app to Apps and the editor** (optional, recommended). Easiest: open the full app. If rows are missing it shows **Add to Apps and editor** at the top (also under **Settings**); one click adds them. Opening it with `#/<org>/<site>/setup` (the **Finish setup** link from the quick setup) adds them right away (needs config rights on the site; it only adds what is missing). Or by hand, in the site's EW config (`https://da.live/config#/<org>/<site>/`):
    - **Apps card**: add an `apps` sheet (if there is none) with the columns `title | description | image | path` and this row:
      `title: Omnichannel`, `description: See which channel content (email, app, …) was generated from which page, and what is out of date.`, `image: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni-card.svg`, `path: https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`.
      The app then shows under **Your Apps** on `https://da.live/apps#/<org>/<site>`. Keep the `#/<org>/<site>` in `path`: it tells the app which site to open.

@@ -700,6 +700,12 @@ async function boot() {
   }
   await refresh(state.message);
   if (!state.focus) await checkEntries();
+  // #/<org>/<site>/setup (link from the omni-setup skill): add the missing site-config rows right away.
+  const setup = window.location.hash.split('/')[3] === 'setup';
+  const { entries } = state;
+  if (setup && entries && state.backend.writeConfig && !(entries.apps && entries.library && entries.editor)) {
+    await SETTINGS.addEntries();
+  }
 }
 
 boot();
