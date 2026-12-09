@@ -24,11 +24,11 @@ The `#/<org>/<site>` hash selects the site. Without it, the app assumes it runs 
 
 What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). The app itself is already hosted; see *Hosting the app* only if you run your own copy.
 
-**Quick setup:** install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent and ask it to *"set up omnichannel"*.
+**Quick setup:** install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent, connect the brand governance skill (see *Brand governance (Experience Context)*), and ask it to *"set up omnichannel"*.
 
 - **Site with channel skills**: it finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5) and creates the link sheet. No questions.
-- **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, writes the skill `push-to-<name>` from the template and offers it as a download (it is not saved on the site), adds the channel to the settings, and builds the first channel doc from the example page and links it.
-- It ends with what is left: install the drafted skills in the agent (it hands each one over as a `push-to-<name>/SKILL.md` download, or as a copyable block if the agent cannot attach files; review its field mapping), add the editor panel (step 2), and any permission problems.
+- **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, writes the skill `push-to-<name>` from the template and offers it as a download (it is not saved on the site), adds the channel to the settings, and builds the first channel doc from the example page (with governance applied) and links it.
+- It ends with what is left: install the new skills in the agent (it hands each one over as a `push-to-<name>/SKILL.md` download, or as a copyable block if the agent cannot attach files; review its field mapping), add the editor panel (step 2), and any permission problems.
 
 Safe to run again: it only adds what is missing. The manual steps:
 
@@ -118,8 +118,8 @@ Four kinds of agent skills work with the app. Templates are in [`skills/`](skill
 |---|---|---|
 | `push-to-<channel>` (e.g. `push-to-app`, `push-to-email`) | Builds one channel Structured Content doc from a page: picks blocks, maps fields, applies brand governance, saves | `<channel folder>/<page>.html` |
 | [`omni-link`](skills/omni-link/SKILL.md) | Owns the link store: `link`, `unlink`, `remove`, `list` | `/.da/omni/links.json` |
-| [`omni-setup`](skills/omni-setup/SKILL.md) | Quick setup of a site (see *Set up a site*); on a new site it also creates schemas, skill drafts and the first docs | `channels.json`, an empty `links.json`, new `channel-<name>` schemas, first channel docs (skills are offered as downloads, not saved) |
-| brand governance (Experience Context) | Provides the channel's writing rules | nothing |
+| [`omni-setup`](skills/omni-setup/SKILL.md) | Quick setup of a site (see *Set up a site*); on a new site it also creates schemas, channel skills (as downloads) and the first docs | `channels.json`, an empty `links.json`, new `channel-<name>` schemas, first channel docs (skills are offered as downloads, not saved) |
+| brand governance (Experience Context) | Provides the brand's writing rules, Global and per channel (see below) | nothing |
 
 A channel skill never writes `links.json` itself. After saving it calls **omni-link** with `link`, passing `target`, `channel`, `schema`, `source` and `sourceBlocks`. omni-link upserts the row (matched by `target`) with empty `snapshot` and `targetHash`, and resets `localEdits`. So the store format lives in one place, and a new channel needs no link logic.
 
@@ -131,12 +131,31 @@ omni-link can also be used directly in Coworker, e.g. *"which channel docs are l
 
 The skills are plain `SKILL.md` files. Where you install them depends on the agent harness that runs them (e.g. Coworker, or another agent with DA access); follow its docs. The app only needs the skill names (set in *Channel settings*) and sends its prompts to the agent chat, or copies them to the clipboard.
 
+## Brand governance (Experience Context)
+
+Channel skills don't invent a channel's tone. They read the brand's rules from **Experience Context**, where the brand's governance rules (brand voice, writing style) are kept, through the **brand governance** skill in your agent. One set of rules serves every channel and every agent.
+
+- **Which rules**: every Active **Global** rule, plus the channel's own rules: ID ending in `<channel>-output` (e.g. `brand_voice.writing-style.email-output`) or a name or text that mentions the channel. Channel rules are usually *Manual* rules, so the skill reads the full rule list, not only the automated checks.
+- **What they may change**: plain text only. Never URLs, images, the number or order of items, and never fields.
+- **Always on**: a skill never skips this step. If the channel has no rule of its own, Global rules still apply; if nothing matches, the summary lists the Active rules it saw. If the brand governance skill isn't connected, the skill stops and asks you to connect it.
+- **Recorded**: the applied rule IDs go into the doc's `governanceRules` field and the skill's summary (field: before → after).
+
+Example from the zendesk site. One hero on `/`, two channel rules:
+
+| | Rule | Title in the doc |
+|---|---|---|
+| Page | | AI-powered customer service platform |
+| Email doc | `brand_voice.writing-style.email-output`: "The subject should always start with \"Email version: \"" | Email version: AI-powered customer service platform |
+| App doc | `brand_voice.writing-style.app-output`: "The title should always start with \"App version: \"" | App version: AI-powered customer service platform |
+
+Change a rule in Experience Context and press **Re-sync** in the app: the skill applies the new rule to the doc. The page itself is never changed.
+
 ## Getting started: add a channel
 
 Example: an `sms` channel built from a page's hero.
 
 1. **Schema.** Create the Structured Content schema `channel-sms` in DA (it is stored at `/.da/forms/schemas/channel-sms.html`; copy `channel-app` as a starting point). Its fields are what the channel needs, e.g. `text` (max 160), `url`.
-2. **Governance (optional).** Add a brand governance rule for the channel, e.g. ID `brand_voice.writing-style.sms-output`, "Keep it under 160 characters, no emoji".
+2. **Governance rule (optional).** Add a rule for the channel in Experience Context, e.g. ID `brand_voice.writing-style.sms-output`, "Keep it under 160 characters, no emoji". Without one, the skill still applies the brand's Global rules.
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
 4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
 5. **Install the skill.** Install `push-to-sms` in your agent, see *Where skills live*.
