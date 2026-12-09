@@ -339,7 +339,8 @@ function visibleRows() {
   let rows = state.rows;
   // Panel: only the page open in the editor (or the channel doc open in the editor).
   if (state.focus) rows = rows.filter((row) => row.source === state.focus || row.target === state.focus);
-  if (!state.focus && state.sourceFilter) rows = rows.filter((row) => row.source === state.sourceFilter);
+  const query = state.focus ? '' : state.sourceFilter.trim().toLowerCase();
+  if (query) rows = rows.filter((row) => [row.source ?? '', toPagePath(row.source ?? '')].some((v) => v.toLowerCase().includes(query)));
   if (state.filter === 'action') rows = rows.filter((row) => nextAction(row.state) || ['source-missing', 'target-missing', 'error'].includes(row.state));
   else if (state.filter !== 'all') rows = rows.filter((row) => row.channel === state.filter);
   return rows;
@@ -368,6 +369,7 @@ function generateSelect(page, { disabled = false } = {}) {
 function table(rows) {
   if (!rows.length) {
     if (state.busy) return h('p', { class: 'empty' }, 'Loading…');
+    if (state.rows.length && (state.sourceFilter.trim() || state.filter !== 'all')) return h('p', { class: 'empty' }, 'Nothing matches the filters.');
     return h('p', { class: 'empty' }, state.focus
       ? 'No channel content for this page yet. Use Create… to generate it.'
       : `No channel documents found under ${CHANNEL_ROOT}. Run a push-to-<channel> skill first.`);
@@ -395,8 +397,6 @@ function toolbar() {
   const sum = summary(state.rows);
   const notLinked = sum.counts['not-linked'] ?? 0;
   const channels = [...new Set(state.rows.map((row) => row.channel))].sort();
-  const sources = [...new Set(state.rows.map((row) => row.source).filter(Boolean))].sort();
-  if (state.sourceFilter && !sources.includes(state.sourceFilter)) state.sourceFilter = '';
   return h('div', { class: 'toolbar' },
     h('div', { class: 'chips' },
       Object.entries(sum.counts).sort(([a], [b]) => (STATES[a]?.rank ?? 9) - (STATES[b]?.rank ?? 9))
@@ -405,9 +405,21 @@ function toolbar() {
       h('select', { onchange: (e) => { state.filter = e.target.value; render(); }, 'aria-label': 'Filter' },
         [['all', 'All'], ['action', 'Needs action'], ...channels.map((c) => [c, `Channel: ${c}`])]
           .map(([value, label]) => h('option', { value, selected: state.filter === value }, label))),
-      state.focus ? null : h('select', { onchange: (e) => { state.sourceFilter = e.target.value; render(); }, 'aria-label': 'Source page' },
-        [['', 'All source pages'], ...sources.map((src) => [src, src.startsWith('/') ? toPagePath(src) : src])]
-          .map(([value, label]) => h('option', { value, selected: state.sourceFilter === value }, label))),
+      state.focus ? null : h('input', {
+        type: 'search',
+        class: 'source-filter',
+        placeholder: 'Filter source pages',
+        'aria-label': 'Filter source pages',
+        value: state.sourceFilter,
+        oninput: (e) => {
+          state.sourceFilter = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const input = app.querySelector('.source-filter');
+          input.focus();
+          input.setSelectionRange(pos, pos);
+        },
+      }),
       state.focus ? generateSelect(state.focus) : h('span', { class: 'new-page' },
         h('input', {
           type: 'text',
