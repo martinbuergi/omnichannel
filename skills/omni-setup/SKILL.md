@@ -252,19 +252,21 @@ If the brand governance skill is not available, stop and ask the user to connect
   <div><div><h3>governanceRules</h3></div><div><p>{rule IDs or none}</p></div></div>
 </div>
 <div class="channel-{channel}">
+  <div><div><h3>title</h3></div><div><p>{title}</p></div></div>   ← same value as in da-form; the form editor shows this one
   <div><div><h3>order</h3></div><div><ul><li>{block}</li>…</ul></div></div>   ← several-block channels only
   … one row per filled field, in schema order …
 </div>
 </div></main><footer></footer></body>
 ```
 
+- `title` goes in **both** blocks with the same value: `da-form` (document metadata) and the root block (the form editor only shows the root block, so without it the Title field is empty).
 - A text value is `<p>…</p>`; escape `&`, `<`, `>`.
 - An object is `<p>self://#{key}-{n}</p>`; an array of objects is `<ul><li>self://#{key}-{n}</li>…</ul>`. Each object's fields go in a block `<div class="{key} {key}-{n}">` after the root block, one row per field. Each `n` is used once per document.
 - Leave out empty fields.
 
 ## 5. Save
 
-`content_create` the output path (`content_update` if it exists), then `content_read` it and check every value is there.
+`content_create` the output path (`content_update` if it exists), then `content_read` it and check every value is there, including `title` in the root block.
 
 ## 6. Link
 

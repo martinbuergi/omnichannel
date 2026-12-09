@@ -78,6 +78,7 @@ Write the EW structured-content HTML:
   <div><div><h3>governanceRules</h3></div><div><p>{rule IDs, comma-separated, or none}</p></div></div>
 </div>
 <div class="channel-{channel}">
+  <div><div><h3>title</h3></div><div><p>{title}</p></div></div>   ← same value as in da-form; the form editor shows this one
   … one row per filled field, in schema order …
 </div>
 </div></main><footer></footer></body>
@@ -85,6 +86,7 @@ Write the EW structured-content HTML:
 
 - The Omnichannel app finds the document through `sourcePage` and its source blocks through either `sourceBlock` (one block) or an `order` row in the root block listing the block names (`<ul><li>hp-hero</li><li>hp-stats</li></ul>`, several blocks). One of the two is required.
 - The root block class must be the schema name.
+- `title` goes in **both** blocks with the same value: `da-form` (document metadata) and the root block (the form editor only shows the root block, so without it the Title field is empty).
 - A text value is `<p>…</p>`. Escape `&`, `<` and `>`.
 - An object value is a reference `<p>self://#{key}-{n}</p>` with its fields in a block `<div class="{key} {key}-{n}">` after the root block. Each `n` is used once per document.
 - Leave out rows for empty fields.
