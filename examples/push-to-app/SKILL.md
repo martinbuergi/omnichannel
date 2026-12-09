@@ -134,7 +134,7 @@ Use the **omni-link** skill with operation `link`:
 | `source` | the source page path with `.html`, e.g. `/index.html`, `/sell.html` |
 | `sourceBlocks` | `hp-hero` |
 
-If you cannot call omni-link as a skill, `content_read` `/.da/skills/omni-link.md` and follow its `link` steps yourself (they are the only rules for writing `/.da/omni/links.json`). If that also fails, still finish: say in the summary that the link was not registered and the user should press **Link** in the Omnichannel app.
+Do not write `/.da/omni/links.json` yourself. If the omni-link skill is not available or reports an error, still finish: say in the summary that the link was not registered and the user should press **Link** in the Omnichannel app.
 
 ## 7. Summary
 
