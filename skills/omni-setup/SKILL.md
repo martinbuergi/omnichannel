@@ -123,7 +123,7 @@ If `/.da/omni/links.json` does not exist, `content_create` it with `{"total": 0,
 
 ## 7. First document (new channels only)
 
-For each channel drafted in step 4, follow the draft's own steps once for the example page: build the document, save it in the channel folder, and register the link with **omni-link** (if omni-link is not available, skip the link and say the user should press **Link** in the app). This proves the skill works and gives the Omnichannel app something to show.
+For each channel drafted in step 4, follow the draft's own steps once for the example page: apply governance (its step 3; never skip it, even when no `<name>-output` rule exists, because Global rules still apply), build the document, save it in the channel folder, and register the link with **omni-link** (if omni-link is not available, skip the link and say the user should press **Link** in the app). This proves the skill works and gives the Omnichannel app something to show.
 
 If a check in the draft fails (e.g. a required field is empty), fix the draft's mapping once and retry; if it still fails, report it and continue.
 
@@ -142,6 +142,7 @@ Report these with the exact fix; do not try to change them.
 Omnichannel is set up on <org>/<site>.
 Channels: email (push-to-email → /omnichannel/email), app (push-to-app → /omnichannel/app)
 Created: schema channel-app, skill push-to-app (download below), first doc /omnichannel/app/index.html (linked to /index.html)
+Governance on the first doc: brand_voice.writing-style.app-output, <global rule IDs> (or: none matched; Active rules seen: …)
 
 To do:
 - Install the skill push-to-app (download below) and review its field mapping
@@ -203,7 +204,7 @@ Blocks: {block names, in page order}. Use the first block with that name (and va
 | --- | --- | --- |
 | `{field}` | `{block}` | {by what the content is} |
 
-- Copy text as written. Images: the `img` `src` as it appears. Links: make root-relative `href`s absolute with the site origin.
+- Copy text as written; do not rewrite, shorten or translate here (governance in step 3 changes text where a rule requires it). Images: the `img` `src` as it appears. Links: make root-relative `href`s absolute with the site origin.
 
 **Checks.** If one fails, stop, show it and ask the user.
 
@@ -211,7 +212,14 @@ Blocks: {block names, in page order}. Use the first block with that name (and va
 
 ## 3. Governance
 
-If a brand governance skill is available, get its Active rules for the {channel} channel (ID ends in `{channel}-output`, or the rule mentions the channel) plus Global rules, and apply them to plain text values only (never URLs, images, item count or order). Keep the applied rule IDs. If none is available, skip this step and use `none`.
+Always run this step; a document without it is not done.
+
+1. Use the **brand governance** skill to get the brand's **governance rules** (brand voice / writing-style guidelines), including **Global** and **Manual** rules. The list of automated brand *checks* is not enough: channel rules are usually Manual rules and are not in it.
+2. Keep the Active rules for the {channel} channel (ID ends in `{channel}-output`, or the name or text mentions the channel) **plus every Global rule**. A missing `{channel}-output` rule does not mean "no rules": Global rules still apply.
+3. Apply them to plain text values only. Never change URLs, images, the number or order of items, and never add or remove fields.
+4. Keep the list of applied rule IDs for the document and the summary. Use `none` only when no rule matches, and then list every Active rule ID you received in the summary, so the user can see why nothing applied.
+
+If the brand governance skill is not available, stop and ask the user to connect it. Do not guess rules and do not skip this step.
 
 ## 4. Build the document
 

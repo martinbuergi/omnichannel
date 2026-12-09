@@ -54,12 +54,14 @@ Build one structured-content {channel} document from a page.
 
 ## 3. Governance
 
-1. Use the **brand governance** skill in Coworker to get the brand's governance rules, including Global and Manual rules.
-2. Keep the Active rules for the {channel} channel (ID ends in `{channel}-output`, or the rule mentions the channel) plus Global rules.
-3. Apply them to plain text values only. Never change URLs, images, the number or order of items, and never add or remove fields.
-4. Keep the list of applied rule IDs for the document and the summary.
+Always run this step; a document without it is not done.
 
-If the brand governance skill is not available, stop and ask the user to connect it.
+1. Use the **brand governance** skill to get the brand's **governance rules** (brand voice / writing-style guidelines), including **Global** and **Manual** rules. The list of automated brand *checks* is not enough: channel rules are usually Manual rules and are not in it.
+2. Keep the Active rules for the {channel} channel (ID ends in `{channel}-output`, or the name or text mentions the channel) **plus every Global rule**. A missing `{channel}-output` rule does not mean "no rules": Global rules still apply.
+3. Apply them to plain text values only. Never change URLs, images, the number or order of items, and never add or remove fields.
+4. Keep the list of applied rule IDs for the document and the summary. Use `none` only when no rule matches, and then list every Active rule ID you received in the summary, so the user can see why nothing applied.
+
+If the brand governance skill is not available, stop and ask the user to connect it. Do not guess rules and do not skip this step.
 
 ## 4. Build the document
 
