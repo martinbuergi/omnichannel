@@ -131,3 +131,25 @@ tr.detail td { background: var(--gray-50); }
   tr.group th, tr.detail td { display: block; }
 }
 
+
+/* ---------- header + settings ---------- */
+header.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+.settings { margin-top: 16px; }
+.settings h2 { font-size: 16px; margin: 0 0 4px; }
+.settings table.channels { width: 100%; border-collapse: collapse; margin: 12px 0 8px; }
+.settings table.channels th {
+  text-align: left; font-size: 12px; font-weight: 600; color: var(--gray-600);
+  padding: 4px 6px; border-bottom: 1px solid var(--gray-300);
+}
+.settings table.channels td { padding: 6px; vertical-align: middle; border-bottom: 1px solid var(--gray-200); }
+.settings table.channels td.actions { width: 1%; white-space: nowrap; }
+.settings input {
+  width: 100%; font: inherit; padding: 4px 8px;
+  border: 1px solid var(--gray-300); border-radius: 6px; background: #fff;
+}
+.settings input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.settings input.field-name { min-width: 90px; }
+.settings input.field-prompt { min-width: 220px; }
+.settings-actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.settings-actions .spacer { flex: 1; }

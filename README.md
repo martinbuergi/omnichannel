@@ -22,7 +22,7 @@ The `#/<org>/<site>` hash selects the site. Without it, the app assumes it runs 
 
 ## How it works
 
-1. **Discover**: lists every Structured Content document under `/omnichannel/**` that names a `sourcePage` (written by the skills), and the page blocks it was generated from (`order` or `sourceBlock` in the doc).
+1. **Discover**: lists every Structured Content document in the channel folders (each channel's folder from Settings, plus `/omnichannel/**`) that names a `sourcePage` (written by the skills), and the page blocks it was generated from (`order` or `sourceBlock` in the doc).
 2. **Link**: stores a snapshot (hash and text) of each of those source blocks and a hash of the channel doc in `/.da/omni/links.json`. The skills write this link (through the `omni-link` skill) when they save; docs found without a link can be linked by hand (**Link** / **Link all**).
 3. **Check**: on every load and on **Check again**, compares the snapshot with the current page and doc.
 
@@ -66,16 +66,20 @@ A **Create / update…** dropdown sits on every source page group and in the too
 
 The skills save without asking and register the link, so afterwards just press **Check again**.
 
-### Channel config
+### Channel settings
 
-Channels come from the DA sheet `/.da/omni/channels.json` (edit at `https://da.live/sheet#/<org>/<site>/.da/omni/channels`):
+Press **Settings** in the full app to set up the channels. Each row is one channel:
 
-| name | skill | prompt (optional) |
+| Field | Meaning | Default |
 |---|---|---|
-| app | push-to-app | |
-| email | push-to-email | |
+| Channel | Name, lowercase letters, digits and dashes (e.g. `sms`) | required |
+| Skill | Coworker skill that builds the doc (suggestions come from the site's skills) | `push-to-<channel>` |
+| Folder | Where new docs for the channel are saved, any content folder (e.g. `/channels/sms`) | `/omnichannel/<channel>` |
+| Prompt | Replaces the default prompt; placeholders `{skill}`, `{channel}`, `{page}`, `{folder}`, `{target}` (existing doc, empty when creating) | built-in |
 
-`prompt` replaces the default prompt text; placeholders `{skill}`, `{channel}`, `{page}`, `{target}`. Without the sheet, channels found in existing docs are offered with the skill `push-to-<channel>`. Re-sync uses the same skill.
+**Save** writes the DA sheet `/.da/omni/channels.json` (you can also edit it at `https://da.live/sheet#/<org>/<site>/.da/omni/channels`; columns `name | skill | path | prompt`). The create prompt tells the skill the folder, e.g. `Use the push-to-sms skill to create the sms channel from page /. Save it in the folder /channels/sms. Save without asking.` Updates overwrite the existing doc wherever it is. Changing a folder or removing a channel doesn't move or delete existing docs; linked docs stay tracked.
+
+Without the sheet, channels found in existing docs are offered with the skill `push-to-<channel>` and folder `/omnichannel/<channel>`. Re-sync uses the same skill.
 
 ## Skills
 
@@ -83,7 +87,7 @@ Three kinds of Coworker skills work with the app. Templates are in [`skills/`](s
 
 | Skill | Does | Writes |
 |---|---|---|
-| `push-to-<channel>` (e.g. `push-to-app`, `push-to-email`) | Builds one channel Structured Content doc from a page: picks blocks, maps fields, applies brand governance, saves | `/omnichannel/<channel>/<page>.html` |
+| `push-to-<channel>` (e.g. `push-to-app`, `push-to-email`) | Builds one channel Structured Content doc from a page: picks blocks, maps fields, applies brand governance, saves | `<channel folder>/<page>.html` |
 | [`omni-link`](skills/omni-link/SKILL.md) | Owns the link store: `link`, `unlink`, `remove`, `list` | `/.da/omni/links.json` |
 | brand governance (Experience Context) | Provides the channel's writing rules | nothing |
 
@@ -106,7 +110,7 @@ Example: an `sms` channel built from a page's hero.
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
 4. **omni-link.** Add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once per site. It is the same for every site.
 5. **Register the skills.** Add `push-to-sms` and `omni-link` to the config `skills` sheet (and `/.da/skills/`), see *Where skills live*.
-6. **Channel config.** Add a row `sms | push-to-sms` to `/.da/omni/channels.json`, so **Create / update…** offers the channel.
+6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel.
 7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in Coworker, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
 
 ## Building a channel skill
@@ -115,7 +119,7 @@ A channel skill can do whatever the channel needs, as long as it keeps this cont
 
 | Must | Why |
 |---|---|
-| Save under `/omnichannel/<channel>/<page-slug>.html`, the same path for the same page | The app lists docs under `/omnichannel/**`; re-runs overwrite instead of duplicating |
+| Save new docs as `<folder>/<page-slug>.html`, using the folder from the prompt ("Save it in the folder …", default `/omnichannel/<channel>`); on update overwrite the path the prompt names | The app lists docs in the channel folders; re-runs overwrite instead of duplicating |
 | Write a `da-form` block with `x-schema-name`, `sourcePage` and `channel` | The app finds channel docs and their source page through it |
 | Name the source blocks: `sourceBlock` (one block) or an `order` list in the root block (several) | The app tracks exactly those blocks; edits elsewhere on the page are ignored |
 | Call **omni-link** `link` after saving, with the same block names (`hp-cta.banner` for variants) | Registers the link so the app shows it right away |
@@ -184,10 +188,10 @@ Outside of DA (or with `?mock=1`) the app runs on demo data kept in localStorage
 | File | |
 |---|---|
 | `tools/omni/omni.html`, `omni.css` | Page shell and styles (wide table, stacked rows in the narrow panel) |
-| `tools/omni/omni.js` | UI: loading, checks, actions, rendering, DA SDK connection |
-| `tools/omni/model.js` | Link store format, hashing, statuses, prompts, word diff (no DOM, no network) |
+| `tools/omni/omni.js` | UI: loading, checks, actions, channel settings, rendering, DA SDK connection |
+| `tools/omni/model.js` | Link store format, hashing, statuses, channel config, prompts, word diff (no DOM, no network) |
 | `tools/omni/parse.js` | Parses DA pages (blocks) and channel docs (schema, source page, used blocks) |
-| `tools/omni/da.js` | DA admin API backend (list, read, save, prompt) |
+| `tools/omni/da.js` | DA admin API backend (list, read, save, skill names, prompt) |
 | `tools/omni/mock.js` | Demo backend with simulated edits |
 | `test/omni.test.js` | Tests for model and parser |
 | `skills/omni-link/SKILL.md` | The link skill (same for every site) |

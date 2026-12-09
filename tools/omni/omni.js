@@ -3,19 +3,21 @@ import {
   acceptCurrent, setUnlinked, resyncPrompt, nextAction, needsAction, countStates, byUrgency, wordDiff,
   toPagePath, toDaPath, toSheet, baselinePending, blockKey,
   CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
+  channelFolders, validateChannels, channelsSheet, defaultFolder, skillFor,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
 import { createMockBackend } from './mock.js';
 
-const CHANNEL_ROOT = '/omnichannel';
 const params = new URLSearchParams(window.location.search);
 const app = document.getElementById('app');
 
 const state = {
   backend: null,
   store: readStore(null),
-  channels: [], // from CHANNELS_PATH: { name, skill, prompt }
+  channels: [], // from CHANNELS_PATH: { name, skill, path, prompt }
+  settings: null, // draft channel rows while the Settings view is open
+  skills: [], // skill names from the site config, for suggestions
   newPage: '',
   rows: [],
   focus: null, // DA path of the page open in the editor (panel mode)
@@ -75,7 +77,9 @@ async function pool(items, limit, fn) {
 async function loadRows() {
   const { backend } = state;
   state.store = readStore(await backend.readJson(STORE_PATH));
-  const paths = await backend.listDocs(CHANNEL_ROOT);
+  const channelConfig = await backend.readJson(CHANNELS_PATH).catch(() => null);
+  const folders = channelFolders(readChannels(channelConfig));
+  const paths = [...new Set((await Promise.all(folders.map((folder) => backend.listDocs(folder)))).flat())];
   const docs = new Map();
   await pool(paths, 4, async (path) => {
     const html = await backend.read(path);
@@ -85,7 +89,7 @@ async function loadRows() {
   });
 
   state.channels = readChannels(
-    await backend.readJson(CHANNELS_PATH).catch(() => null),
+    channelConfig,
     [...[...docs.values()].map((doc) => doc.channel), ...state.store.links.map((link) => link.channel)],
   );
 
@@ -250,6 +254,108 @@ const ACTIONS = {
   },
 };
 
+// ---------- settings (channel config) ----------
+const SETTINGS_FIELDS = ['name', 'skill', 'path', 'prompt'];
+const emptyChannel = () => ({
+  name: '', skill: '', path: '', prompt: '',
+});
+
+const SETTINGS = {
+  open: async () => {
+    state.settings = state.channels.map((c) => ({
+      name: c.name, skill: c.skill, path: c.path, prompt: c.prompt ?? '',
+    }));
+    if (!state.settings.length) state.settings.push(emptyChannel());
+    state.message = null;
+    render();
+    state.skills = await state.backend.listSkills?.().catch(() => []) ?? [];
+    if (state.settings) render();
+  },
+  close: () => {
+    state.settings = null;
+    state.message = null;
+    render();
+  },
+  add: () => {
+    state.settings.push(emptyChannel());
+    render();
+    app.querySelector('.settings tbody tr:last-child input')?.focus();
+  },
+  remove: (index) => {
+    state.settings.splice(index, 1);
+    render();
+  },
+  save: async () => {
+    const rows = state.settings
+      .map((c) => Object.fromEntries(SETTINGS_FIELDS.map((key) => [key, String(c[key] ?? '').trim()])))
+      .filter((c) => SETTINGS_FIELDS.some((key) => c[key]));
+    const problems = validateChannels(rows);
+    if (problems.length) {
+      state.message = { tone: 'negative', text: problems.join(' ') };
+      render();
+      return;
+    }
+    state.busy = true;
+    render();
+    try {
+      const existing = await state.backend.readJson(CHANNELS_PATH).catch(() => null);
+      await state.backend.writeJson(CHANNELS_PATH, channelsSheet(rows, existing));
+      state.settings = null;
+      state.busy = false;
+      await refresh({ tone: 'positive', text: `Saved ${rows.length} channel${rows.length === 1 ? '' : 's'}.` });
+    } catch (error) {
+      state.busy = false;
+      state.message = { tone: 'negative', text: `Could not save the channels: ${error.message}` };
+      render();
+    }
+  },
+};
+
+function settingsView() {
+  const input = (channel, key, attrs) => h('input', {
+    type: 'text',
+    value: channel[key],
+    'aria-label': attrs.label,
+    placeholder: attrs.placeholder,
+    list: attrs.list,
+    class: `field-${key}`,
+    oninput: (e) => {
+      channel[key] = e.target.value;
+      if (key === 'name') {
+        // Keep the folder and skill suggestions in step with the name.
+        const row = e.target.closest('tr');
+        row.querySelector('.field-path').placeholder = defaultFolder(channel.name || '<name>');
+        row.querySelector('.field-skill').placeholder = skillFor(channel.name || '<name>');
+      }
+    },
+  });
+  const skills = state.skills.filter((name) => name !== 'omni-link');
+  return h('section', { class: 'settings' },
+    h('h2', {}, 'Channels'),
+    h('p', { class: 'muted' },
+      'Each channel has a Coworker skill that builds its document from a page, and a folder where the documents are saved. ',
+      'Create / update asks the skill to save new documents in that folder.'),
+    h('table', { class: 'channels' },
+      h('thead', {}, h('tr', {}, ['Channel', 'Skill', 'Folder', 'Prompt (optional)', ''].map((label) => h('th', {}, label)))),
+      h('tbody', {}, state.settings.map((channel, i) => h('tr', {},
+        h('td', {}, input(channel, 'name', { label: 'Channel name', placeholder: 'e.g. sms' })),
+        h('td', {}, input(channel, 'skill', { label: 'Skill', placeholder: skillFor(channel.name || '<name>'), list: 'omni-skills' })),
+        h('td', {}, input(channel, 'path', { label: 'Folder', placeholder: defaultFolder(channel.name || '<name>') })),
+        h('td', {}, input(channel, 'prompt', { label: 'Prompt', placeholder: 'Default prompt' })),
+        h('td', { class: 'actions' }, h('button', {
+          type: 'button', class: 'btn small', title: 'Remove this channel', onclick: () => SETTINGS.remove(i),
+        }, 'Remove')))))),
+    h('datalist', { id: 'omni-skills' }, skills.map((name) => h('option', { value: name }))),
+    h('p', { class: 'muted small' },
+      'Leave Skill or Folder empty for the defaults shown. A custom prompt can use {skill}, {channel}, {page}, {folder} and {target} (the existing document, empty when creating). ',
+      'Removing a channel or changing its folder does not touch existing documents; linked documents are still tracked.'),
+    h('div', { class: 'settings-actions' },
+      h('button', { type: 'button', class: 'btn', onclick: SETTINGS.add, disabled: state.busy }, 'Add channel'),
+      h('span', { class: 'spacer' }),
+      h('button', { type: 'button', class: 'btn', onclick: SETTINGS.close, disabled: state.busy }, 'Cancel'),
+      h('button', { type: 'button', class: 'btn primary', onclick: SETTINGS.save, disabled: state.busy }, state.busy ? 'Saving…' : 'Save')));
+}
+
 const ACTION_LABELS = {
   link: 'Link',
   accept: 'Accept',
@@ -377,7 +483,7 @@ function table(rows) {
     if (state.rows.length && (state.sourceFilter.trim() || state.filter !== 'all')) return h('p', { class: 'empty' }, 'Nothing matches the filters.');
     return h('p', { class: 'empty' }, state.focus
       ? 'No channel content for this page yet. Use Create… to generate it.'
-      : `No channel documents found under ${CHANNEL_ROOT}. Run a push-to-<channel> skill first.`);
+      : 'No channel documents yet. Set up channels in Settings, then use Create / update… on a page.');
   }
   const groups = new Map();
   rows.forEach((row) => {
@@ -462,11 +568,15 @@ function render() {
   const rows = visibleRows();
   app.replaceChildren(...[
     h('header', { class: 'top' },
-      h('div', {}, h('h1', {}, 'Omnichannel'))),
-    state.backend ? toolbar() : null,
+      h('h1', {}, 'Omnichannel'),
+      state.backend && !state.focus && !state.settings ? h('button', {
+        type: 'button', class: 'btn', disabled: state.busy, onclick: SETTINGS.open, title: 'Set up channels, skills and folders',
+      }, 'Settings') : null),
+    state.backend && !state.settings ? toolbar() : null,
     state.message ? h('p', { class: `message ${state.message.tone}`, role: 'status' }, state.message.text) : null,
-    state.backend ? table(rows) : null,
-    state.backend ? demoBar() : null,
+    state.settings ? settingsView() : null,
+    state.backend && !state.settings ? table(rows) : null,
+    state.backend && !state.settings ? demoBar() : null,
   ].filter(Boolean));
 }
 

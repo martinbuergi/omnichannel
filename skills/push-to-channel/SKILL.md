@@ -1,6 +1,6 @@
 ---
 name: push-to-{channel}
-description: "Push {which blocks} of a page to the {channel} channel. Builds one structured-content document that follows the `channel-{channel}` schema, applies the brand's {channel}-channel governance rules, saves it under /omnichannel/{channel}, then registers the page → document link via the omni-link skill. Use for 'push this page to {channel}', 'create / update / re-sync the {channel} content from a page'."
+description: "Push {which blocks} of a page to the {channel} channel. Builds one structured-content document that follows the `channel-{channel}` schema, applies the brand's {channel}-channel governance rules, saves it in the channel folder (default /omnichannel/{channel}), then registers the page → document link via the omni-link skill. Use for 'push this page to {channel}', 'create / update / re-sync the {channel} content from a page'."
 status: approved
 license: Apache-2.0
 ---
@@ -23,7 +23,7 @@ Build one structured-content {channel} document from a page.
 | What | Where |
 | --- | --- |
 | Schema | `/.da/forms/schemas/channel-{channel}.html` |
-| Output | `/omnichannel/{channel}/<page-slug>.html`, e.g. `/` → `/omnichannel/{channel}/index.html`, `/sell` → `/omnichannel/{channel}/sell.html` |
+| Output | `<folder>/<page-slug>.html`. `<folder>` is the folder named in the request ("Save it in the folder …"); when updating, overwrite the exact path the request names ("It overwrites …"); otherwise `/omnichannel/{channel}`. E.g. `/` → `<folder>/index.html`, `/sell` → `<folder>/sell.html` |
 | Site origin for absolute links | `https://main--{repo}--{org}.aem.page` |
 | Link | via the `omni-link` skill |
 | Governance rules | Active rules whose ID ends in `{channel}-output` or that apply to the `{channel}` channel |
@@ -100,7 +100,7 @@ Use the **omni-link** skill with operation `link`:
 
 | Input | Value |
 | --- | --- |
-| `target` | the output path, e.g. `/omnichannel/{channel}/index.html` |
+| `target` | the output path, e.g. `/omnichannel/{channel}/index.html` (the path actually saved) |
 | `channel` | `{channel}` |
 | `schema` | `channel-{channel}` |
 | `source` | the source page path with `.html`, e.g. `/index.html` |
@@ -110,7 +110,7 @@ Do not write `/.da/omni/links.json` yourself. If omni-link is not available or f
 
 ## 7. Summary
 
-Where it was saved (`https://da.live/form#/{org}/{repo}/omnichannel/{channel}/<page-slug>`), which blocks were used, which rules were applied and what they changed (field: before → after), and whether the link was registered.
+Where it was saved (`https://da.live/form#/{org}/{repo}<folder>/<page-slug>`), which blocks were used, which rules were applied and what they changed (field: before → after), and whether the link was registered.
 
 ## When to ask
 

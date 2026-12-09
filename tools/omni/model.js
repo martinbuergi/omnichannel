@@ -219,36 +219,86 @@ export const setUnlinked = (link, unlinked, now = new Date().toISOString()) => (
 });
 
 export const CHANNELS_PATH = '/.da/omni/channels.json';
+export const CHANNEL_ROOT = '/omnichannel';
+export const defaultFolder = (name) => `${CHANNEL_ROOT}/${name}`;
 
-// Channel config sheet: name, skill, optional prompt template ({skill} {channel} {page} {target}).
-// Without a sheet, channels seen in existing docs fall back to push-to-<channel>.
+// "channels/sms/" or " /channels/sms " → "/channels/sms"
+export const normalizeFolder = (value) => {
+  const path = String(value ?? '').trim().replace(/\/+$/, '').replace(/\/{2,}/g, '/');
+  if (!path) return '';
+  return path.startsWith('/') ? path : `/${path}`;
+};
+
+// Channel config sheet: name, skill, path (folder for the channel docs), optional prompt template
+// ({skill} {channel} {page} {target} {folder}).
+// Without a sheet, channels seen in existing docs fall back to push-to-<channel> under /omnichannel/<channel>.
 export function readChannels(json, seen = []) {
   const data = Array.isArray(json?.data) ? json.data : (json?.data?.data ?? []);
   const configured = data
     .map((row) => ({
       name: String(row.name ?? '').trim(),
       skill: String(row.skill ?? '').trim(),
+      path: normalizeFolder(row.path),
       prompt: String(row.prompt ?? '').trim(),
     }))
     .filter((row) => row.name)
-    .map((row) => ({ ...row, skill: row.skill || skillFor(row.name) }));
+    .map((row) => ({ ...row, skill: row.skill || skillFor(row.name), path: row.path || defaultFolder(row.name) }));
   const names = new Set(configured.map((row) => row.name));
   const fallback = [...new Set(seen)].filter((name) => name && name !== '?' && !names.has(name))
-    .map((name) => ({ name, skill: skillFor(name), prompt: '' }));
+    .map((name) => ({
+      name, skill: skillFor(name), path: defaultFolder(name), prompt: '', fallback: true,
+    }));
   return [...configured, ...fallback];
+}
+
+// Problems that block saving the channel config; empty when it is fine.
+export function validateChannels(channels) {
+  const problems = [];
+  const names = new Set();
+  channels.forEach((c, i) => {
+    const label = c.name || `Row ${i + 1}`;
+    if (!c.name) problems.push(`Row ${i + 1}: enter a channel name.`);
+    else if (!/^[a-z0-9][a-z0-9-]*$/.test(c.name)) problems.push(`${label}: use lowercase letters, digits and dashes for the name.`);
+    else if (names.has(c.name)) problems.push(`${label}: the name is used twice.`);
+    names.add(c.name);
+    const folder = normalizeFolder(c.path);
+    if (folder.startsWith('/.')) problems.push(`${label}: pick a content folder, e.g. /channels/${c.name || 'sms'}.`);
+    if (/\.html$/.test(folder)) problems.push(`${label}: the path is a folder, not a page.`);
+  });
+  return problems;
+}
+
+export function channelsSheet(channels, existing = {}) {
+  const data = channels.map((c) => ({
+    name: c.name.trim(),
+    skill: c.skill.trim() || skillFor(c.name.trim()),
+    path: normalizeFolder(c.path) || defaultFolder(c.name.trim()),
+    prompt: (c.prompt ?? '').trim(),
+  }));
+  const keep = Object.fromEntries(Object.entries(existing ?? {}).filter(([key]) => key.startsWith(':') && key !== ':type' && key !== ':names'));
+  return {
+    ...keep, total: data.length, limit: data.length, offset: 0, data, ':type': 'sheet',
+  };
+}
+
+// Folders to look in for channel docs: every channel's folder plus the default root.
+export function channelFolders(channels) {
+  const folders = [...new Set([CHANNEL_ROOT, ...channels.map((c) => c.path).filter(Boolean)])].sort();
+  return folders.filter((folder) => !folders.some((other) => other !== folder && folder.startsWith(`${other}/`)));
 }
 
 export const channelSkill = (channels, name) => channels?.find((c) => c.name === name)?.skill ?? skillFor(name);
 
 export function channelPrompt(channel, { page, target } = {}) {
   const pagePath = toPagePath(page);
+  const folder = channel.path || defaultFolder(channel.name);
   const vars = {
-    skill: channel.skill, channel: channel.name, page: pagePath, target: target ?? '',
+    skill: channel.skill, channel: channel.name, page: pagePath, target: target ?? '', folder,
   };
   if (channel.prompt) return channel.prompt.replace(/\{(\w+)\}/g, (all, key) => vars[key] ?? all);
   return target
     ? `Use the ${channel.skill} skill to update the ${channel.name} channel from page ${pagePath}. It overwrites ${target}. Save without asking.`
-    : `Use the ${channel.skill} skill to create the ${channel.name} channel from page ${pagePath}. Save without asking.`;
+    : `Use the ${channel.skill} skill to create the ${channel.name} channel from page ${pagePath}. Save it in the folder ${folder}. Save without asking.`;
 }
 
 // One prompt that runs every channel's skill for a page, one after another.
@@ -260,7 +310,7 @@ export function allChannelsPrompt(channels, { page, targets = {} } = {}) {
 
 export function resyncPrompt(link, channels) {
   const channel = channels?.find((c) => c.name === link.channel)
-    ?? { name: link.channel, skill: skillFor(link.channel), prompt: '' };
+    ?? { name: link.channel, skill: skillFor(link.channel), path: '', prompt: '' };
   return channelPrompt(channel, { page: link.source, target: link.target });
 }
 

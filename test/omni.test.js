@@ -4,6 +4,7 @@ import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
   upsertLink, findLink, wordDiff, toSheet, readStore, needsAction, nextAction, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
+  validateChannels, channelsSheet, channelFolders,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -143,6 +144,25 @@ test('channel prompt: create vs update, and custom template', () => {
   const custom = { ...email, prompt: 'Run {skill} for {page} into {target}' };
   assert.equal(channelPrompt(custom, { page: '/index.html' }), 'Run push-to-email for / into ');
   assert.match(resyncPrompt({ channel: 'app', source: '/index.html', target: '/omnichannel/app/index.html' }, [{ name: 'app', skill: 'my-app-skill', prompt: '' }]), /my-app-skill/);
+});
+
+test('channel folders: default /omnichannel/<name>, custom folders normalized and used in create prompts', () => {
+  const channels = readChannels({ data: [{ name: 'sms', skill: '', path: 'channels/sms/' }, { name: 'app' }] });
+  assert.deepEqual(channels.map((c) => c.path), ['/channels/sms', '/omnichannel/app']);
+  assert.deepEqual(channelFolders(channels), ['/channels/sms', '/omnichannel']);
+  assert.match(channelPrompt(channels[0], { page: '/index.html' }), /Save it in the folder \/channels\/sms\./);
+  assert.doesNotMatch(channelPrompt(channels[0], { page: '/index.html', target: '/channels/sms/index.html' }), /folder/);
+});
+
+test('channel settings: validation and the saved sheet', () => {
+  assert.deepEqual(validateChannels([{ name: 'sms', path: '/channels/sms' }]), []);
+  const problems = validateChannels([{ name: '' }, { name: 'SMS' }, { name: 'app', path: '/.da/x' }, { name: 'app', path: '/x/a.html' }]);
+  assert.equal(problems.length, 5);
+  const sheet = channelsSheet([{ name: 'sms', skill: ' ', path: '', prompt: '' }], { ':type': 'sheet', ':colWidths': [1], data: [] });
+  assert.deepEqual(sheet.data, [{ name: 'sms', skill: 'push-to-sms', path: '/omnichannel/sms', prompt: '' }]);
+  assert.equal(sheet.total, 1);
+  assert.deepEqual(sheet[':colWidths'], [1]);
+  assert.equal(sheet[':type'], 'sheet');
 });
 
 test('readStore skips the empty row the DA sheet editor leaves behind', () => {

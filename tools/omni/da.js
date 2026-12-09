@@ -53,6 +53,13 @@ export function createDaBackend({
       const res = await call(`${DA}/source${site}${path}`, { method: 'POST', body });
       if (!res.ok) throw new Error(`Save ${path}: HTTP ${res.status}`);
     },
+    // Skill names from the site config's `skills` sheet (used by Coworker), for suggestions.
+    async listSkills() {
+      const res = await call(`${DA}/config${site}/`);
+      if (!res.ok) return [];
+      const json = await res.json();
+      return (json?.skills?.data ?? []).map((row) => row.key).filter(Boolean);
+    },
     editUrl: (path) => `https://da.live/edit#${site}${stripExt(path)}`,
     formUrl: (path) => `https://da.live/form#${site}${stripExt(path)}`,
     async prompt(text) {
