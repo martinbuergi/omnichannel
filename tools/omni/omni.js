@@ -4,6 +4,7 @@ import {
   toPagePath, toDaPath, toSheet, baselinePending, blockKey,
   CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
   channelFolders, validateChannels, channelsSheet, defaultFolder, skillFor,
+  configStatus, addConfigEntries,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -19,6 +20,7 @@ const state = {
   settings: null, // draft channel rows while the Settings view is open
   canConfigure: false, // user may write the channel config (shows Settings)
   skills: [], // skill names from the site config, for suggestions
+  entries: null, // { apps, library }: Omnichannel already in the site config (null = unknown)
   newPage: '',
   rows: [],
   focus: null, // DA path of the page open in the editor (panel mode)
@@ -269,8 +271,32 @@ const SETTINGS = {
     if (!state.settings.length) state.settings.push(emptyChannel());
     state.message = null;
     render();
-    state.skills = await state.backend.listSkills?.().catch(() => []) ?? [];
+    const [skills, config] = await Promise.all([
+      state.backend.listSkills?.().catch(() => []) ?? [],
+      state.backend.readConfig?.().catch(() => null) ?? null,
+    ]);
+    state.skills = skills ?? [];
+    state.entries = config ? configStatus(config) : null;
     if (state.settings) render();
+  },
+  // Adds the Apps card and the editor panel to the site config (only what is missing).
+  addEntries: async () => {
+    state.busy = true;
+    render();
+    try {
+      const { config, added } = addConfigEntries(await state.backend.readConfig(), state.backend.site);
+      if (added.length) await state.backend.writeConfig(config);
+      state.entries = configStatus(await state.backend.readConfig());
+      const names = { apps: 'Apps card', library: 'editor panel' };
+      state.message = {
+        tone: 'positive',
+        text: added.length ? `Added the ${added.map((n) => names[n]).join(' and ')} to the site config.` : 'Already in the site config.',
+      };
+    } catch (error) {
+      state.message = { tone: 'negative', text: `Could not change the site config: ${error.message}` };
+    }
+    state.busy = false;
+    render();
   },
   close: () => {
     state.settings = null;
@@ -312,6 +338,23 @@ const SETTINGS = {
   },
 };
 
+function entriesView() {
+  const { entries } = state;
+  if (!entries || !state.backend.writeConfig) return null;
+  const site = state.backend.site ?? {};
+  const done = entries.apps && entries.library;
+  const status = (ok, label) => h('li', {}, `${ok ? '✓' : '–'} ${label}`);
+  return h('div', { class: 'entries' },
+    h('h2', {}, 'Find the app'),
+    h('ul', { class: 'muted' },
+      status(entries.apps, `Apps card on da.live/apps#/${site.org}/${site.repo}`),
+      status(entries.library, 'Editor panel (Library → Omnichannel)')),
+    done ? null : h('button', {
+      type: 'button', class: 'btn', onclick: SETTINGS.addEntries, disabled: state.busy,
+      title: 'Adds the missing rows to the apps and library sheets of the site config. Needs config rights.',
+    }, 'Add to Apps and editor'));
+}
+
 function settingsView() {
   const input = (channel, key, attrs) => h('input', {
     type: 'text',
@@ -350,6 +393,7 @@ function settingsView() {
     h('p', { class: 'muted small' },
       'Leave Skill or Folder empty for the defaults shown. A custom prompt can use {skill}, {channel}, {page}, {folder} and {target} (the existing document, empty when creating). ',
       'Removing a channel or changing its folder does not touch existing documents; linked documents are still tracked.'),
+    entriesView(),
     h('div', { class: 'settings-actions' },
       h('button', { type: 'button', class: 'btn', onclick: SETTINGS.add, disabled: state.busy }, 'Add channel'),
       h('span', { class: 'spacer' }),

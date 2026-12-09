@@ -66,6 +66,20 @@ export function createDaBackend({
       const json = await res.json();
       return (json?.skills?.data ?? []).map((row) => row.key).filter(Boolean);
     },
+    site: { org, repo },
+    // The DA site config (multi-sheet JSON). Writing it needs config (admin) rights.
+    async readConfig() {
+      const res = await call(`${DA}/config${site}/`, { cache: 'no-store' });
+      if (res.status === 404) return {};
+      if (!res.ok) throw new Error(`Read site config: HTTP ${res.status}`);
+      return res.json();
+    },
+    async writeConfig(config) {
+      const body = new FormData();
+      body.append('config', JSON.stringify(config));
+      const res = await call(`${DA}/config${site}/`, { method: 'POST', body });
+      if (!res.ok) throw new Error(`Save site config: HTTP ${res.status}${res.status === 403 ? ' (you need config rights on the site)' : ''}`);
+    },
     editUrl: (path) => `https://da.live/edit#${site}${stripExt(path)}`,
     formUrl: (path) => `https://da.live/form#${site}${stripExt(path)}`,
     async prompt(text) {

@@ -364,3 +364,44 @@ export function wordDiff(before = '', after = '') {
   while (j < b.length) { push('add', b[j]); j += 1; }
   return out;
 }
+
+// ---------- site config entries (Apps card + editor panel) ----------
+export const APP_ORIGIN = 'https://main--omnichannel--martinbuergi.aem.live';
+export const APP_TITLE = 'Omnichannel';
+
+export const configEntries = ({ org, repo }) => ({
+  apps: {
+    title: APP_TITLE,
+    description: 'See which channel content (email, app, …) was generated from which page, and what is out of date.',
+    image: `${APP_ORIGIN}/tools/omni/omni-card.svg`,
+    path: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/${org}/${repo}`,
+  },
+  library: {
+    title: APP_TITLE,
+    path: `${APP_ORIGIN}/tools/omni/omni.html`,
+    experience: 'inline',
+  },
+});
+
+const hasEntry = (config, sheet) => (config?.[sheet]?.data ?? [])
+  .some((row) => row.title === APP_TITLE || String(row.path ?? '').includes('/tools/omni/omni'));
+
+// Which of the entries are already in the DA site config (multi-sheet JSON).
+export const configStatus = (config) => ({ apps: hasEntry(config, 'apps'), library: hasEntry(config, 'library') });
+
+// Adds the missing entries; every other sheet, row and key stays as it is.
+export function addConfigEntries(config, site) {
+  const out = structuredClone(config ?? {});
+  const added = [];
+  Object.entries(configEntries(site)).forEach(([sheet, row]) => {
+    if (hasEntry(out, sheet)) return;
+    const existing = out[sheet] ?? { offset: 0, data: [] };
+    const data = [...(existing.data ?? []), row];
+    out[sheet] = { ...existing, total: data.length, limit: data.length, offset: existing.offset ?? 0, data };
+    const names = out[':names'] ?? [];
+    if (!names.includes(sheet)) out[':names'] = [...names, sheet];
+    added.push(sheet);
+  });
+  if (added.length && !out[':type']) out[':type'] = 'multi-sheet';
+  return { config: out, added };
+}

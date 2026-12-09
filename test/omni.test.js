@@ -4,7 +4,7 @@ import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
   upsertLink, findLink, wordDiff, toSheet, readStore, needsAction, nextAction, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
-  validateChannels, channelsSheet, channelFolders,
+  validateChannels, channelsSheet, channelFolders, addConfigEntries, configStatus,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -235,4 +235,22 @@ test('needs action: open problems only; local edits and unlinked are deliberate'
     .forEach((s) => assert.equal(needsAction(s), true, s));
   ['in-sync', 'local-edits', 'unlinked', 'pending'].forEach((s) => assert.equal(needsAction(s), false, s));
   assert.equal(nextAction('local-edits'), 'override');
+});
+
+test('addConfigEntries adds only missing Apps and library rows and keeps the rest', () => {
+  const config = {
+    ':names': ['library', 'skills'],
+    library: { total: 1, limit: 1, offset: 0, data: [{ title: 'Other', path: 'x' }] },
+    skills: { total: 1, limit: 1, offset: 0, data: [{ key: 'a', content: 'b' }] },
+  };
+  const { config: out, added } = addConfigEntries(config, { org: 'acme', repo: 'web' });
+  assert.deepEqual(added, ['apps', 'library']);
+  assert.deepEqual(out[':names'], ['library', 'skills', 'apps']);
+  assert.deepEqual(out.skills, config.skills);
+  assert.equal(out.library.data.length, 2);
+  assert.equal(out.library.total, 2);
+  assert.match(out.apps.data[0].path, /#\/acme\/web$/);
+  assert.deepEqual(configStatus(out), { apps: true, library: true });
+  assert.deepEqual(addConfigEntries(out, { org: 'acme', repo: 'web' }).added, []);
+  assert.equal(config.library.data.length, 1);
 });
