@@ -123,7 +123,7 @@ If `/.da/omni/links.json` does not exist, `content_create` it with `{"total": 0,
 
 ## 7. First document (new channels only)
 
-For each channel drafted in step 4, follow the draft's own steps once for the example page: build the document, save it in the channel folder, and register the link with **omni-link**. If you cannot call omni-link as a skill, `content_read` `/.da/skills/omni-link.md` and follow its `link` steps yourself; only if that also fails, say the user should press **Link** in the app. This proves the skill works and gives the Omnichannel app something to show.
+For each channel drafted in step 4, follow the draft's own steps once for the example page: build the document, save it in the channel folder, and register the link with **omni-link** (if omni-link is not available, skip the link and say the user should press **Link** in the app). This proves the skill works and gives the Omnichannel app something to show.
 
 If a check in the draft fails (e.g. a required field is empty), fix the draft's mapping once and retry; if it still fails, report it and continue.
 
@@ -132,7 +132,7 @@ If a check in the draft fails (e.g. a required field is empty), fix the draft's 
 Report these with the exact fix; do not try to change them.
 
 - **Install the drafted skills** (`/.da/skills/push-to-<name>.md`) in the agent, so the app's **Create / update…** can run them. In Coworker: add them to the site's skills.
-- **omni-link** not installed: linking still works through `/.da/skills/omni-link.md` if that file exists; otherwise install [`omni-link`](https://github.com/martinbuergi/omnichannel/blob/main/skills/omni-link/SKILL.md).
+- **omni-link** not installed: install [`omni-link`](https://github.com/martinbuergi/omnichannel/blob/main/skills/omni-link/SKILL.md).
 - **Editor panel** (you cannot read the site config, so always mention it unless the user says it is there): in `https://da.live/config#/<org>/<site>/`, add to the `library` sheet `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
 - **Permissions**: if a write failed, the user needs write access there (authors: `/.da/omni/links.json` and the channel folders; admins: `/.da/omni/channels.json`).
 
@@ -233,7 +233,7 @@ If a brand governance skill is available, get its Active rules for the {channel}
 
 ## 6. Link
 
-Use **omni-link** `link` with `target` (the saved path with `.html`), `channel` `{channel}`, `schema` `channel-{channel}`, `source` (the page path with `.html`, `/` → `/index.html`) and `sourceBlocks` (the block names, comma-separated, page order). If you cannot call omni-link as a skill, `content_read` `/.da/skills/omni-link.md` and follow its `link` steps yourself (they are the only rules for writing `/.da/omni/links.json`). If that also fails, say the user should press **Link** in the Omnichannel app.
+Use **omni-link** `link` with `target` (the saved path with `.html`), `channel` `{channel}`, `schema` `channel-{channel}`, `source` (the page path with `.html`, `/` → `/index.html`) and `sourceBlocks` (the block names, comma-separated, page order). Do not write `/.da/omni/links.json` yourself. If omni-link is not available, say the user should press **Link** in the Omnichannel app.
 
 ## 7. Summary
 
