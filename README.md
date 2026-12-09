@@ -20,6 +20,27 @@ Channel content is created by Coworker skills (`push-to-email`, `push-to-app`), 
 
 The `#/<org>/<site>` hash selects the site. Without it, the app assumes it runs as the editor panel and uses the page open in the editor.
 
+## Set up a site
+
+What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). The app itself is already hosted; see *Hosting the app* only if you run your own copy.
+
+1. **Open the full app**: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`. It works right away; with no channel docs yet the table is empty.
+2. **Add the editor panel** (optional, recommended): in the site's DA config (`https://da.live/config#/<org>/<site>/`), add a row to the `library` sheet:
+   `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
+   Authors then find it under Library → **Omnichannel** while editing a page.
+3. **Add the omni-link skill**: add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) to the config `skills` sheet (see *Where skills live*). It is the same for every site.
+4. **Add a channel skill** per channel, e.g. `push-to-email`, built from the template (see *Getting started: add a channel* and *Building a channel skill*), plus its Structured Content schema `channel-<name>`.
+5. **Configure the channels**: in the full app press **Settings**, add one row per channel (name, skill, folder, optional prompt) and **Save**. See *Channel settings*.
+6. **Check permissions** (DA access control):
+
+   | Who | Needs write on | For |
+   |---|---|---|
+   | Admins | `/.da/omni/channels.json` | Settings (the button is hidden otherwise) |
+   | Authors | `/.da/omni/links.json` | Link, Accept, Unlink, Forget, and the skills' link step |
+   | Authors (via Coworker) | the channel folders, e.g. `/omnichannel/**` | Skills saving channel docs |
+
+7. **Try it**: open a page, Library → **Omnichannel** → **Create / update…** → pick a channel, send the prompt in Coworker, then **Check again**. The doc shows *In sync*.
+
 ## How it works
 
 1. **Discover**: lists every Structured Content document in the channel folders (each channel's folder from Settings, plus `/omnichannel/**`) that names a `sourcePage` (written by the skills), and the page blocks it was generated from (`order` or `sourceBlock` in the doc).
@@ -108,8 +129,8 @@ Example: an `sms` channel built from a page's hero.
 1. **Schema.** Create the Structured Content schema `channel-sms` in DA (it is stored at `/.da/forms/schemas/channel-sms.html`; copy `channel-app` as a starting point). Its fields are what the channel needs, e.g. `text` (max 160), `url`.
 2. **Governance (optional).** Add a brand governance rule for the channel, e.g. ID `brand_voice.writing-style.sms-output`, "Keep it under 160 characters, no emoji".
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
-4. **omni-link.** Add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once per site. It is the same for every site.
-5. **Register the skills.** Add `push-to-sms` and `omni-link` to the config `skills` sheet (and `/.da/skills/`), see *Where skills live*.
+4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
+5. **Register the skill.** Add `push-to-sms` to the config `skills` sheet (and `/.da/skills/`), see *Where skills live*.
 6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel.
 7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in Coworker, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
 
@@ -155,7 +176,9 @@ An empty or unreadable `snapshot` makes the row *Linked by skill*, and the app t
 
 **Why hashes and not the modified date?** The modified date only says that *something* in the page changed. The per-block hashes tell whether a block this doc uses changed, and the stored text makes the diff possible.
 
-## Setup
+## Hosting the app
+
+For developers running their own copy of this repo. Sites only need *Set up a site*.
 
 1. Install the [AEM Code Sync](https://github.com/apps/aem-code-sync) GitHub app on this repo. The app is then served from
    `https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`.
@@ -169,9 +192,7 @@ An empty or unreadable `snapshot` makes the row *Linked by skill*, and the app t
    Then trigger a sync with `POST https://admin.hlx.page/code/martinbuergi/omnichannel/main/*`. The preview CDN may keep
    serving a cached 404 for a few minutes.
 3. Open it on a content site: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/martinbuergi/zendesk`
-4. Editor panel: add a row to the site's `library` sheet
-   (`title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`).
-5. Add the channels and skills: see *Getting started: add a channel*.
+4. Then follow *Set up a site*, using your own host in the panel `path`.
 
 ## Demo / local development
 
