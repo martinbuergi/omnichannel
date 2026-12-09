@@ -25,7 +25,7 @@ Replace `<org>/<site>` with your DA site, e.g. `#/acme/website`. The hash select
 
 What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). The app itself is already hosted; see *Hosting the app* only if you run your own copy.
 
-**Quick setup:** install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent, connect the brand governance skill (see *Brand governance (Experience Context)*), and ask it to *"set up omnichannel"*.
+**Quick setup** (it also adds the Apps card and editor panel when the agent can write the site config; otherwise it gives you the two rows): install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent, connect the brand governance skill (see *Brand governance (Experience Context)*), and ask it to *"set up omnichannel"*.
 
 - **Site with channel skills**: it finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5) and creates the link sheet. No questions.
 - **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, writes the skill `push-to-<name>` from the template and offers it as a download (it is not saved on the site), adds the channel to the settings, and builds the first channel doc from the example page (with governance applied) and links it.
@@ -34,7 +34,11 @@ What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). Th
 Safe to run again: it only adds what is missing. The manual steps:
 
 1. **Open the full app**: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`. It works right away; with no channel docs yet the table is empty.
-2. **Add the editor panel** (optional, recommended): in the site's DA config (`https://da.live/config#/<org>/<site>/`), add a row to the `library` sheet:
+2. **Add the app to Apps and the editor** (optional, recommended). In the site's DA config (`https://da.live/config#/<org>/<site>/`):
+   - **Apps card**: add an `apps` sheet (if there is none) with the columns `title | description | image | path` and this row:
+     `title: Omnichannel`, `description: See which channel content (email, app, …) was generated from which page, and what is out of date.`, `image: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni-card.svg`, `path: https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`.
+     The app then shows under **Your Apps** on `https://da.live/apps#/<org>/<site>`. Keep the `#/<org>/<site>` in `path`: it tells the app which site to open.
+   - **Editor panel**: add a row to the `library` sheet:
    `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
    Authors then find it under Library → **Omnichannel** while editing a page.
 3. **Add the omni-link skill**: install [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) in your agent (see *Where skills live*). It is the same for every site.
