@@ -19,6 +19,7 @@ const state = {
   rows: [],
   focus: null, // DA path of the page open in the editor (panel mode)
   filter: 'all',
+  sourceFilter: '',
   open: new Set(),
   busy: false,
   message: null,
@@ -338,6 +339,7 @@ function visibleRows() {
   let rows = state.rows;
   // Panel: only the page open in the editor (or the channel doc open in the editor).
   if (state.focus) rows = rows.filter((row) => row.source === state.focus || row.target === state.focus);
+  if (!state.focus && state.sourceFilter) rows = rows.filter((row) => row.source === state.sourceFilter);
   if (state.filter === 'action') rows = rows.filter((row) => nextAction(row.state) || ['source-missing', 'target-missing', 'error'].includes(row.state));
   else if (state.filter !== 'all') rows = rows.filter((row) => row.channel === state.filter);
   return rows;
@@ -393,6 +395,8 @@ function toolbar() {
   const sum = summary(state.rows);
   const notLinked = sum.counts['not-linked'] ?? 0;
   const channels = [...new Set(state.rows.map((row) => row.channel))].sort();
+  const sources = [...new Set(state.rows.map((row) => row.source).filter(Boolean))].sort();
+  if (state.sourceFilter && !sources.includes(state.sourceFilter)) state.sourceFilter = '';
   return h('div', { class: 'toolbar' },
     h('div', { class: 'chips' },
       Object.entries(sum.counts).sort(([a], [b]) => (STATES[a]?.rank ?? 9) - (STATES[b]?.rank ?? 9))
@@ -401,6 +405,9 @@ function toolbar() {
       h('select', { onchange: (e) => { state.filter = e.target.value; render(); }, 'aria-label': 'Filter' },
         [['all', 'All'], ['action', 'Needs action'], ...channels.map((c) => [c, `Channel: ${c}`])]
           .map(([value, label]) => h('option', { value, selected: state.filter === value }, label))),
+      state.focus ? null : h('select', { onchange: (e) => { state.sourceFilter = e.target.value; render(); }, 'aria-label': 'Source page' },
+        [['', 'All source pages'], ...sources.map((src) => [src, src.startsWith('/') ? toPagePath(src) : src])]
+          .map(([value, label]) => h('option', { value, selected: state.sourceFilter === value }, label))),
       state.focus ? generateSelect(state.focus) : h('span', { class: 'new-page' },
         h('input', {
           type: 'text',

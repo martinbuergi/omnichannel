@@ -31,6 +31,8 @@ Variations are created by Coworker skills (`push-to-email`, `push-to-app`). The 
 
 Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
 
+A **Source page** filter (full app only) narrows the list to one page.
+
 **Re-sync** builds a prompt (`Use the push-to-email skill to update the email channel from page / …`) and sends it to the Coworker chat (`actions.setPrompt`) or copies it to the clipboard. After the skill ran, press **Check again**; the skill re-registers the link, which clears *Local edits*.
 
 ## Create / update channel content
