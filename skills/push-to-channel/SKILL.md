@@ -9,7 +9,7 @@ license: Apache-2.0
   Template for a channel skill used with the Omnichannel app.
   Replace every {placeholder}, fill in steps 2 and 4, and delete this comment.
   Worked examples: push-to-app (one block) and push-to-email (several blocks)
-  in the zendesk site's /.da/skills/ folder.
+  in the zendesk demo site.
 -->
 
 # Push to {channel}

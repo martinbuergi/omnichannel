@@ -28,7 +28,7 @@ What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). Th
 2. **Add the editor panel** (optional, recommended): in the site's DA config (`https://da.live/config#/<org>/<site>/`), add a row to the `library` sheet:
    `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
    Authors then find it under Library → **Omnichannel** while editing a page.
-3. **Add the omni-link skill**: add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) to the config `skills` sheet (see *Where skills live*). It is the same for every site.
+3. **Add the omni-link skill**: install [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) in your agent (see *Where skills live*). It is the same for every site.
 4. **Add a channel skill** per channel, e.g. `push-to-email`, built from the template (see *Getting started: add a channel* and *Building a channel skill*), plus its Structured Content schema `channel-<name>`.
 5. **Configure the channels**: in the full app press **Settings**, add one row per channel (name, skill, folder, optional prompt) and **Save**. See *Channel settings*.
 6. **Check permissions** (DA access control):
@@ -120,7 +120,7 @@ omni-link can also be used directly in Coworker, e.g. *"which channel docs are l
 
 ### Where skills live
 
-Coworker reads skills from the site's DA config: the `skills` sheet at `https://da.live/config#/<org>/<site>/`, one row per skill (`key` = skill name, `content` = the full SKILL.md, `status` = `approved`). A copy of each is also kept as `/.da/skills/<name>.md` for easy reading and download. Keep both in sync when you change a skill.
+The skills are plain `SKILL.md` files. Where you install them depends on the agent harness that runs them (e.g. Coworker, or another agent with DA access); follow its docs. The app only needs the skill names (set in *Channel settings*) and sends its prompts to the agent chat, or copies them to the clipboard.
 
 ## Getting started: add a channel
 
@@ -130,7 +130,7 @@ Example: an `sms` channel built from a page's hero.
 2. **Governance (optional).** Add a brand governance rule for the channel, e.g. ID `brand_voice.writing-style.sms-output`, "Keep it under 160 characters, no emoji".
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
 4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
-5. **Register the skill.** Add `push-to-sms` to the config `skills` sheet (and `/.da/skills/`), see *Where skills live*.
+5. **Install the skill.** Install `push-to-sms` in your agent, see *Where skills live*.
 6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel.
 7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in Coworker, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
 
@@ -153,7 +153,7 @@ Recommended, as in the examples:
 - Run checks (required fields, lengths, URL formats) and stop with a question only when one fails.
 - End with a short summary: saved URL, rules applied and what they changed, link registered or not.
 
-Worked examples in the zendesk site (`/.da/skills/`): `push-to-app` (one block, `sourceBlock`) and `push-to-email` (five blocks, `order`, one quote out of many).
+Worked examples in the zendesk site: `push-to-app` (one block, `sourceBlock`) and `push-to-email` (five blocks, `order`, one quote out of many).
 
 ## Link store
 
