@@ -209,11 +209,11 @@ const ACTIONS = {
       tone: 'informative',
       text: where === 'chat'
         ? 'Re-sync request put in the chat. Send it, then press Check again.'
-        : `Re-sync request copied. Paste it into Coworker (${channelSkill(state.channels, row.channel)}), then press Check again.`,
+        : `Re-sync request copied. Paste it into your agent (${channelSkill(state.channels, row.channel)}), then press Check again.`,
     };
     render();
   },
-  // Create or update one channel doc for a page by asking Coworker to run the channel's skill.
+  // Create or update one channel doc for a page by asking the agent to run the channel's skill.
   generate: async (page, name) => {
     const all = name === '*';
     const channels = all ? state.channels : state.channels.filter((c) => c.name === name);
@@ -235,7 +235,7 @@ const ACTIONS = {
       tone: 'informative',
       text: where === 'chat'
         ? `${what} request put in the chat. Send it; the skills link the docs. Then press Check again.`
-        : `${what} request copied. Paste it into Coworker (${skills}); the skills link the docs. Then press Check again.`,
+        : `${what} request copied. Paste it into your agent (${skills}); the skills link the docs. Then press Check again.`,
     };
     render();
   },
@@ -334,7 +334,7 @@ function settingsView() {
   return h('section', { class: 'settings' },
     h('h2', {}, 'Channels'),
     h('p', { class: 'muted' },
-      'Each channel has a Coworker skill that builds its document from a page, and a folder where the documents are saved. ',
+      'Each channel has an agent skill that builds its document from a page, and a folder where the documents are saved. ',
       'Create / update asks the skill to save new documents in that folder.'),
     h('table', { class: 'channels' },
       h('thead', {}, h('tr', {}, ['Channel', 'Skill', 'Folder', 'Prompt (optional)', ''].map((label) => h('th', {}, label)))),
@@ -392,8 +392,8 @@ function rowActions(row) {
       compare: 'Show what changed on the page since the last sync',
       accept: 'Keep the channel doc as it is, without changing any content. It then shows as Local edits.',
       relink: 'Track changes from the source page again',
-      resync: `Ask Coworker to run ${channelSkill(state.channels, row.channel)} again`,
-      override: `Discard the local edits: ask Coworker to regenerate the doc from the page with ${channelSkill(state.channels, row.channel)}`,
+      resync: `Ask the agent to run ${channelSkill(state.channels, row.channel)} again`,
+      override: `Discard the local edits: ask the agent to regenerate the doc from the page with ${channelSkill(state.channels, row.channel)}`,
       unlink: 'Stop tracking changes from the source page',
       forget: 'Remove the link record',
     }[id],
@@ -465,7 +465,7 @@ function generateSelect(page, { disabled = false } = {}) {
   return h('select', {
     class: 'generate',
     'aria-label': 'Create or update channel content',
-    title: 'Ask Coworker to run the channel skill for this page',
+    title: 'Ask the agent to run the channel skill for this page',
     disabled: state.busy || disabled,
     onchange: (e) => {
       const name = e.target.value;
@@ -483,7 +483,7 @@ function table(rows) {
     if (state.busy) return h('p', { class: 'empty' }, 'Loading…');
     if (state.rows.length && (state.sourceFilter.trim() || state.filter !== 'all')) return h('p', { class: 'empty' }, 'Nothing matches the filters.');
     return h('p', { class: 'empty' }, state.focus
-      ? 'No channel content for this page yet. Use Create… to generate it.'
+      ? 'No channel content for this page yet. Use Create / update… to generate it.'
       : 'No channel documents yet. Set up channels in Settings, then use Create / update… on a page.');
   }
   const groups = new Map();

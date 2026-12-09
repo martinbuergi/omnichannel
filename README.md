@@ -2,7 +2,7 @@
 
 Prototype of a [DA](https://da.live) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
 
-Channel content is created by Coworker skills (`push-to-email`, `push-to-app`), which register their links through the `omni-link` skill. The app **starts** the skills (Create / update), **stores the link** between page and channel doc, and **watches** both sides for changes.
+Channel content is created by agent skills, e.g. in Coworker (`push-to-email`, `push-to-app`), which register their links through the `omni-link` skill. The app **starts** the skills (Create / update), **stores the link** between page and channel doc, and **watches** both sides for changes.
 
 ```
  page /index.html ──(skill: push-to-email)──▶ /omnichannel/email/index.html
@@ -37,7 +37,7 @@ What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). Th
    |---|---|---|
    | Admins | `/.da/omni/channels.json` | Settings (the button is hidden otherwise) |
    | Authors | `/.da/omni/links.json` | Link, Accept, Unlink, Forget, and the skills' link step |
-   | Authors (via Coworker) | the channel folders, e.g. `/omnichannel/**` | Skills saving channel docs |
+   | Authors (via the agent) | the channel folders, e.g. `/omnichannel/**` | Skills saving channel docs |
 
 7. **Try it**: open a page, Library → **Omnichannel** → **Create / update…** → pick a channel, send the prompt in Coworker, then **Check again**. The doc shows *In sync*.
 
@@ -94,7 +94,7 @@ Press **Settings** in the full app to set up the channels. The button only shows
 | Field | Meaning | Default |
 |---|---|---|
 | Channel | Name, lowercase letters, digits and dashes (e.g. `sms`) | required |
-| Skill | Coworker skill that builds the doc (suggestions come from the site's skills) | `push-to-<channel>` |
+| Skill | Agent skill that builds the doc (suggestions come from the site's Coworker skills, if any) | `push-to-<channel>` |
 | Folder | Where new docs for the channel are saved, any content folder (e.g. `/channels/sms`) | `/omnichannel/<channel>` |
 | Prompt | Replaces the default prompt; placeholders `{skill}`, `{channel}`, `{page}`, `{folder}`, `{target}` (existing doc, empty when creating) | built-in |
 
@@ -104,7 +104,7 @@ Without the sheet, channels found in existing docs are offered with the skill `p
 
 ## Skills
 
-Three kinds of Coworker skills work with the app. Templates are in [`skills/`](skills/).
+Three kinds of agent skills work with the app. Templates are in [`skills/`](skills/).
 
 | Skill | Does | Writes |
 |---|---|---|
