@@ -4,7 +4,7 @@ import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
   upsertLink, findLink, wordDiff, toSheet, readStore, needsAction, nextAction, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
-  validateChannels, channelsSheet, channelFolders, addConfigEntries, configStatus,
+  validateChannels, channelsSheet, channelFolders, addConfigEntries, configStatus, appHostFrom,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -253,4 +253,11 @@ test('addConfigEntries adds only missing Apps and library rows and keeps the res
   assert.deepEqual(configStatus(out), { apps: true, library: true });
   assert.deepEqual(addConfigEntries(out, { org: 'acme', repo: 'web' }).added, []);
   assert.equal(config.library.data.length, 1);
+});
+
+test('appHostFrom finds a self-hosted copy and falls back to the default host', () => {
+  assert.deepEqual(appHostFrom('main--omni--acme.aem.live'), { owner: 'acme', repo: 'omni' });
+  assert.deepEqual(appHostFrom('localhost'), { owner: 'martinbuergi', repo: 'omnichannel' });
+  const { config } = addConfigEntries({}, { org: 'a', repo: 'b' }, appHostFrom('main--omni--acme.aem.live'));
+  assert.equal(config.library.data[0].path, 'https://main--omni--acme.aem.live/tools/omni/omni.html');
 });

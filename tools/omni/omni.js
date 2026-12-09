@@ -4,7 +4,7 @@ import {
   toPagePath, toDaPath, toSheet, baselinePending, blockKey,
   CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
   channelFolders, validateChannels, channelsSheet, defaultFolder, skillFor,
-  configStatus, addConfigEntries,
+  configStatus, addConfigEntries, appHostFrom,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -284,7 +284,7 @@ const SETTINGS = {
     state.busy = true;
     render();
     try {
-      const { config, added } = addConfigEntries(await state.backend.readConfig(), state.backend.site);
+      const { config, added } = addConfigEntries(await state.backend.readConfig(), state.backend.site, appHostFrom(window.location.hostname));
       if (added.length) await state.backend.writeConfig(config);
       state.entries = configStatus(await state.backend.readConfig());
       const names = { apps: 'Apps card', library: 'editor panel' };

@@ -27,9 +27,11 @@ What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). Th
 
 **Quick setup** (it also adds the Apps card and editor panel when the agent can write the site config; otherwise it points you to **Settings → Add to Apps and editor** in the app): install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent, connect the brand governance skill (see *Brand governance (Experience Context)*), and ask it to *"set up omnichannel"*.
 
+You need an agent that can read and write DA content (e.g. Coworker in DA, or an external agent with the DA tools) and has the brand governance skill connected.
+
 - **Site with channel skills**: it finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5) and creates the link sheet. No questions.
 - **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, writes the skill `push-to-<name>` from the template and offers it as a download (it is not saved on the site), adds the channel to the settings, and builds the first channel doc from the example page (with governance applied) and links it.
-- It ends with what is left: install the new skills in the agent (it hands each one over as a `push-to-<name>/SKILL.md` download, or as a copyable block if the agent cannot attach files; review its field mapping), add the editor panel (step 2), and any permission problems.
+- It ends with what is left: install the new skills in the agent (it hands each one over as a `push-to-<name>/SKILL.md` download, or as a copyable block if the agent cannot attach files; review its field mapping), add the Apps card and editor panel (step 2) if it could not, and any permission problems.
 
 Safe to run again: it only adds what is missing. The manual steps:
 
@@ -52,7 +54,7 @@ Safe to run again: it only adds what is missing. The manual steps:
    | Authors | `/.da/omni/links.json` | Link, Accept, Unlink, Forget, and the skills' link step |
    | Authors (via the agent) | the channel folders, e.g. `/omnichannel/**` | Skills saving channel docs |
 
-7. **Try it**: open a page, Library → **Omnichannel** → **Create / update…** → pick a channel, send the prompt in Coworker, then **Check again**. The doc shows *In sync*.
+7. **Try it**: open a page, Library → **Omnichannel** → **Create / update…** → pick a channel, send the prompt in the agent chat, then **Check again**. The doc shows *In sync*.
 
 ## How it works
 
@@ -79,7 +81,7 @@ The main action for each status is highlighted.
 | Unlinked | Detached on purpose; changes are no longer tracked | **Relink**, Forget |
 | Not linked yet | Channel doc found, no link stored | **Link** |
 
-- **Re-sync** / **Sync from source**: sends a prompt for the channel's skill to the Coworker chat (or copies it to the clipboard when the chat isn't available), e.g. `Use the push-to-email skill to update the email channel from page /. It overwrites /omnichannel/email/index.html. Save without asking.` Send it, then press **Check again**. The skill re-registers the link, so the row returns to *In sync* (and *Local edits* is cleared).
+- **Re-sync** / **Sync from source**: sends a prompt for the channel's skill to the DA chat (or copies it to the clipboard when the chat isn't available, e.g. for an external agent), e.g. `Use the push-to-email skill to update the email channel from page /. It overwrites /omnichannel/email/index.html. Save without asking.` Send it, then press **Check again**. The skill re-registers the link, so the row returns to *In sync* (and *Local edits* is cleared).
 - **Accept**: keeps the channel doc as it is and takes the current page and doc as the new reference. No content is changed. The row then shows *Local edits* until the skill runs again.
 - **Compare**: shows a word diff of each changed block (page text at the last sync vs. now) and lists blocks that are gone.
 - **Unlink** / **Relink**: stop / resume tracking; the link record is kept. **Forget**: deletes the link record.
@@ -107,7 +109,7 @@ Press **Settings** in the full app to set up the channels. The button only shows
 | Field | Meaning | Default |
 |---|---|---|
 | Channel | Name, lowercase letters, digits and dashes (e.g. `sms`) | required |
-| Skill | Agent skill that builds the doc (suggestions come from the site's Coworker skills, if any) | `push-to-<channel>` |
+| Skill | Agent skill that builds the doc (suggestions come from the `skills` sheet of the site config, if any) | `push-to-<channel>` |
 | Folder | Where new docs for the channel are saved, any content folder (e.g. `/channels/sms`) | `/omnichannel/<channel>` |
 | Prompt | Replaces the default prompt; placeholders `{skill}`, `{channel}`, `{page}`, `{folder}`, `{target}` (existing doc, empty when creating) | built-in |
 
@@ -132,7 +134,7 @@ A channel skill never writes `links.json` itself. After saving it calls **omni-l
 
 On its next check the app sees the empty snapshot (*Linked by skill*), takes the snapshot from the current page and doc, and saves it, so the link starts as *In sync*. Caveat: the snapshot is taken when the app next opens, not when the skill ran, so an edit made in between is not detected.
 
-omni-link can also be used directly in Coworker, e.g. *"which channel docs are linked to /sell?"* or *"unlink /omnichannel/email/index.html"*.
+omni-link can also be used directly in your agent, e.g. *"which channel docs are linked to /sell?"* or *"unlink /omnichannel/email/index.html"*.
 
 ### Where skills live
 
@@ -167,7 +169,7 @@ Example: an `sms` channel built from a page's hero.
 4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
 5. **Install the skill.** Install `push-to-sms` in your agent, see *Where skills live*.
 6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel. Or skip steps 1, 3, 5 and 6: ask the agent to *"add an sms channel"*. omni-setup asks for an example page and its blocks, then creates the schema and the channel settings (folder `/omnichannel/sms`) and offers the skill as a download; you install it and refine its mapping.
-7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in Coworker, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
+7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in the agent chat, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
 
 ## Building a channel skill
 
@@ -227,7 +229,7 @@ For developers running their own copy of this repo. Sites only need *Set up a si
    Then trigger a sync with `POST https://admin.hlx.page/code/martinbuergi/omnichannel/main/*`. The preview CDN may keep
    serving a cached 404 for a few minutes.
 3. Open it on a content site: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`
-4. Then follow *Set up a site*, using your own host in the panel `path`.
+4. Then follow *Set up a site*, using your own host in the `apps` and `library` rows. **Add to Apps and editor** uses the host the app is served from.
 
 ## Demo / local development
 
@@ -247,7 +249,7 @@ Outside of DA (or with `?mock=1`) the app runs on demo data kept in localStorage
 | `tools/omni/omni.js` | UI: loading, checks, actions, channel settings, rendering, DA SDK connection |
 | `tools/omni/model.js` | Link store format, hashing, statuses, channel config, prompts, word diff (no DOM, no network) |
 | `tools/omni/parse.js` | Parses DA pages (blocks) and channel docs (schema, source page, used blocks) |
-| `tools/omni/da.js` | DA admin API backend (list, read, save, skill names, prompt) |
+| `tools/omni/da.js` | DA admin API backend (list, read, save, site config, skill names, prompt) |
 | `tools/omni/mock.js` | Demo backend with simulated edits |
 | `test/omni.test.js` | Tests for model and parser |
 | `skills/omni-link/SKILL.md` | The link skill (same for every site) |

@@ -59,7 +59,7 @@ export function createDaBackend({
       const actions = res.headers.get('x-da-actions');
       return actions ? actions.split('=').pop().split(',').includes('write') : false;
     },
-    // Skill names from the DA site config's `skills` sheet (where Coworker reads them), for suggestions only.
+    // Skill names from the DA site config's `skills` sheet (where DA's agent reads them), for suggestions only.
     async listSkills() {
       const res = await call(`${DA}/config${site}/`);
       if (!res.ok) return [];

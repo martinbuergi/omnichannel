@@ -76,7 +76,7 @@ Before building anything, apply the brand's rules for the email channel.
 
 Run this step for the email channel on its own, even when other channels are pushed in the same request. Rules for another channel never apply here, and "no rules for the other channel" says nothing about this one.
 
-1. Use the **brand governance** skill in Coworker to get the brand's **governance rules** (brand voice / writing-style guidelines), including **Global** and **Manual** rules. The list of automated brand *checks* is not enough: channel rules are usually Manual rules and are not in it.
+1. Use the **brand governance** skill to get the brand's **governance rules** (brand voice / writing-style guidelines), including **Global** and **Manual** rules. The list of automated brand *checks* is not enough: channel rules are usually Manual rules and are not in it.
 2. Find the rules for the email channel:
    - First look up the rule ID `brand_voice.writing-style.email-output` directly. It exists for this brand, e.g. "The subject should always start with "Email version: "". If you cannot find it, you are looking at the wrong list: fetch the governance rules again before going on.
    - Also include any other Active rule whose ID ends in `email-output`, or whose name or text mentions the email channel ("email output", "Email version", …).

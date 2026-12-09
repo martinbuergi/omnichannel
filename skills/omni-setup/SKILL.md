@@ -139,7 +139,7 @@ Two rows in the site config (`https://da.live/config#/<org>/<site>/`) make the a
 The site config is not a content file, so `content_*` tools cannot change it. Only if you have a config tool (e.g. `da_get_config` / `da_update_config`):
 
 1. Read the config. It is a multi-sheet JSON: `:names` lists the sheets, each sheet is `{total, limit, offset, data: [rows]}`.
-2. For each sheet, add the row only if no row has `title` `Omnichannel`. Create the sheet if missing and add its name to `:names`. Set `total` and `limit` to the row count.
+2. For each sheet, add the row only if no row has `title` `Omnichannel` or a `path` containing `/tools/omni/omni`. Create the sheet if missing and add its name to `:names`. Set `total` and `limit` to the row count.
 3. Keep every other sheet, row and key exactly as it is, then save and read back.
 
 Otherwise do not try. The Omnichannel app can add both: in the full app, **Settings → Add to Apps and editor** (needs config rights on the site). Point the user there in step 8.

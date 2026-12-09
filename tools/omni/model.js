@@ -366,22 +366,31 @@ export function wordDiff(before = '', after = '') {
 }
 
 // ---------- site config entries (Apps card + editor panel) ----------
-export const APP_ORIGIN = 'https://main--omnichannel--martinbuergi.aem.live';
 export const APP_TITLE = 'Omnichannel';
+export const APP_HOST = { owner: 'martinbuergi', repo: 'omnichannel' };
 
-export const configEntries = ({ org, repo }) => ({
-  apps: {
-    title: APP_TITLE,
-    description: 'See which channel content (email, app, …) was generated from which page, and what is out of date.',
-    image: `${APP_ORIGIN}/tools/omni/omni-card.svg`,
-    path: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/${org}/${repo}`,
-  },
-  library: {
-    title: APP_TITLE,
-    path: `${APP_ORIGIN}/tools/omni/omni.html`,
-    experience: 'inline',
-  },
-});
+// Where this copy of the app is hosted (main--<repo>--<owner>.aem.live), so self-hosted copies point to themselves.
+export function appHostFrom(hostname = '') {
+  const match = hostname.match(/^[^-.]+--([^.]+)--([^.]+)\.aem\.(live|page)$/);
+  return match ? { owner: match[2], repo: match[1] } : APP_HOST;
+}
+
+export const configEntries = ({ org, repo }, host = APP_HOST) => {
+  const origin = `https://main--${host.repo}--${host.owner}.aem.live`;
+  return {
+    apps: {
+      title: APP_TITLE,
+      description: 'See which channel content (email, app, …) was generated from which page, and what is out of date.',
+      image: `${origin}/tools/omni/omni-card.svg`,
+      path: `https://da.live/app/${host.owner}/${host.repo}/tools/omni/omni#/${org}/${repo}`,
+    },
+    library: {
+      title: APP_TITLE,
+      path: `${origin}/tools/omni/omni.html`,
+      experience: 'inline',
+    },
+  };
+};
 
 const hasEntry = (config, sheet) => (config?.[sheet]?.data ?? [])
   .some((row) => row.title === APP_TITLE || String(row.path ?? '').includes('/tools/omni/omni'));
@@ -390,10 +399,10 @@ const hasEntry = (config, sheet) => (config?.[sheet]?.data ?? [])
 export const configStatus = (config) => ({ apps: hasEntry(config, 'apps'), library: hasEntry(config, 'library') });
 
 // Adds the missing entries; every other sheet, row and key stays as it is.
-export function addConfigEntries(config, site) {
+export function addConfigEntries(config, site, host = APP_HOST) {
   const out = structuredClone(config ?? {});
   const added = [];
-  Object.entries(configEntries(site)).forEach(([sheet, row]) => {
+  Object.entries(configEntries(site, host)).forEach(([sheet, row]) => {
     if (hasEntry(out, sheet)) return;
     const existing = out[sheet] ?? { offset: 0, data: [] };
     const data = [...(existing.data ?? []), row];
