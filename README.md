@@ -24,6 +24,8 @@ The `#/<org>/<site>` hash selects the site. Without it, the app assumes it runs 
 
 What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). The app itself is already hosted; see *Hosting the app* only if you run your own copy.
 
+**Quick setup:** install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent and ask it to *"set up omnichannel"*. It finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5), creates the link sheet, and lists what is left with exact steps: the editor panel (step 2), missing skills or schemas, and permission problems. Safe to run again; it only adds missing channels. The manual steps:
+
 1. **Open the full app**: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`. It works right away; with no channel docs yet the table is empty.
 2. **Add the editor panel** (optional, recommended): in the site's DA config (`https://da.live/config#/<org>/<site>/`), add a row to the `library` sheet:
    `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
@@ -104,12 +106,13 @@ Without the sheet, channels found in existing docs are offered with the skill `p
 
 ## Skills
 
-Three kinds of agent skills work with the app. Templates are in [`skills/`](skills/).
+Four kinds of agent skills work with the app. Templates are in [`skills/`](skills/).
 
 | Skill | Does | Writes |
 |---|---|---|
 | `push-to-<channel>` (e.g. `push-to-app`, `push-to-email`) | Builds one channel Structured Content doc from a page: picks blocks, maps fields, applies brand governance, saves | `<channel folder>/<page>.html` |
 | [`omni-link`](skills/omni-link/SKILL.md) | Owns the link store: `link`, `unlink`, `remove`, `list` | `/.da/omni/links.json` |
+| [`omni-setup`](skills/omni-setup/SKILL.md) | Quick setup of a site (see *Set up a site*); run once, or again after adding a channel | `/.da/omni/channels.json`, an empty `links.json` |
 | brand governance (Experience Context) | Provides the channel's writing rules | nothing |
 
 A channel skill never writes `links.json` itself. After saving it calls **omni-link** with `link`, passing `target`, `channel`, `schema`, `source` and `sourceBlocks`. omni-link upserts the row (matched by `target`) with empty `snapshot` and `targetHash`, and resets `localEdits`. So the store format lives in one place, and a new channel needs no link logic.
@@ -131,7 +134,7 @@ Example: an `sms` channel built from a page's hero.
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
 4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
 5. **Install the skill.** Install `push-to-sms` in your agent, see *Where skills live*.
-6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel.
+6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel. Or ask the agent to *"set up omnichannel"*: omni-setup adds `sms` with the default folder `/omnichannel/sms`.
 7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in Coworker, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
 
 ## Building a channel skill
@@ -216,6 +219,7 @@ Outside of DA (or with `?mock=1`) the app runs on demo data kept in localStorage
 | `tools/omni/mock.js` | Demo backend with simulated edits |
 | `test/omni.test.js` | Tests for model and parser |
 | `skills/omni-link/SKILL.md` | The link skill (same for every site) |
+| `skills/omni-setup/SKILL.md` | The quick setup skill (same for every site) |
 | `skills/push-to-channel/SKILL.md` | Template for a new channel skill |
 
 ## Limitations / next steps
