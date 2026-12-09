@@ -2,9 +2,9 @@
   "name": "email",
   "channel": "email",
   "site": {
-    "org": "martinbuergi",
-    "repo": "zendesk",
-    "origin": "https://main--zendesk--martinbuergi.aem.page"
+    "org": "<org>",
+    "repo": "<site>",
+    "origin": "https://main--<site>--<org>.aem.page"
   },
   "schema": {
     "name": "channel-email",

@@ -17,7 +17,7 @@ Build one structured-content email document from a page.
 | --- | --- |
 | Schema | `/.da/forms/schemas/channel-email.html` |
 | Output | `<folder>/<page-slug>.html`. `<folder>` is the folder named in the request ("Save it in the folder …"); when updating, overwrite the exact path the request names ("It overwrites …"); otherwise `/omnichannel/email`. E.g. `/` → `<folder>/index.html`, `/sell` → `<folder>/sell.html` |
-| Site origin for absolute links | `https://main--zendesk--martinbuergi.aem.page` |
+| Site origin for absolute links | `https://main--<site>--<org>.aem.page` |
 | Link | via the `omni-link` skill |
 | Governance rules | Active rules whose ID ends in `email-output` or that apply to the `email` channel/segment |
 
@@ -47,8 +47,8 @@ Build one structured-content email document from a page.
 Find fields by **what the content is**, not where it sits. Normalise whitespace. Copy text as written; do not rewrite, shorten or translate.
 
 - Images: use the `img` `src` exactly as it appears.
-- Links: `{ label, url }`. Make root-relative `href`s absolute with the site origin (`/register` → `https://main--zendesk--martinbuergi.aem.page/register`).
-- A "stat value" looks like a number: `22K+`, `830M`, `4.8B`, `36%`, `30-40%`.
+- Links: `{ label, url }`. Make root-relative `href`s absolute with the site origin (`/register` → `https://main--<site>--<org>.aem.page/register`).
+- A "stat value" looks like a number: `20K+`, `5M`, `1.2B`, `36%`, `30-40%`.
 
 | Item | Fields |
 | --- | --- |
@@ -122,8 +122,8 @@ Then write the DA structured-content HTML in this shape:
   <div><div><h3>cta-button</h3></div><div><p>self://#cta-button-1</p></div></div>
 </div>
 <div class="hp-stats hp-stats-3">
-  <div><div><h3>value</h3></div><div><p>22K+</p></div></div>
-  <div><div><h3>label</h3></div><div><p>AI customers</p></div></div>
+  <div><div><h3>value</h3></div><div><p>20K+</p></div></div>
+  <div><div><h3>label</h3></div><div><p>Customers</p></div></div>
 </div>
 …
 </div></main><footer></footer></body>
@@ -159,7 +159,7 @@ Do not write `/.da/omni/links.json` yourself. If the omni-link skill is not avai
 
 ## 8. Summary
 
-Give a short summary: where it was saved (`https://da.live/form#/martinbuergi/zendesk<folder>/<page-slug>`), which blocks were picked and skipped, which rules were applied, and what governance changed (field: before → after); and whether the link was registered in the Omnichannel app.
+Give a short summary: where it was saved (`https://da.live/form#/<org>/<site><folder>/<page-slug>`), which blocks were picked and skipped, which rules were applied, and what governance changed (field: before → after); and whether the link was registered in the Omnichannel app.
 
 ## When to ask
 

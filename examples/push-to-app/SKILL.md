@@ -18,7 +18,7 @@ Copy the page's hero banner into one structured-content document for the **app**
 | --- | --- |
 | Schema | `/.da/forms/schemas/channel-app.html` |
 | Output | `<folder>/<page-slug>.html`. `<folder>` is the folder named in the request ("Save it in the folder …"); when updating, overwrite the exact path the request names ("It overwrites …"); otherwise `/omnichannel/app`. E.g. `/` → `<folder>/index.html`, `/sell` → `<folder>/sell.html` |
-| Site origin for absolute links | `https://main--zendesk--martinbuergi.aem.page` |
+| Site origin for absolute links | `https://main--<site>--<org>.aem.page` |
 | Link | via the `omni-link` skill |
 | Governance rules | Active rules whose ID ends in `app-output` or that apply to the `app` channel/segment |
 
@@ -49,7 +49,7 @@ Find each field by **what the content is**, not where it sits, so reordered para
 | `homepage-screenshot` | the remaining PNG image |
 
 - Images: use the `img` `src` exactly as it appears.
-- Links: make root-relative `href`s absolute with the site origin (`/register` → `https://main--zendesk--martinbuergi.aem.page/register`). Keep absolute links as they are.
+- Links: make root-relative `href`s absolute with the site origin (`/register` → `https://main--<site>--<org>.aem.page/register`). Keep absolute links as they are.
 
 **Checks.** If one fails, stop, show it and ask the user. Do not fix the value yourself.
 
@@ -138,7 +138,7 @@ Do not write `/.da/omni/links.json` yourself. If the omni-link skill is not avai
 
 ## 7. Summary
 
-Give a short summary: where it was saved (`https://da.live/form#/martinbuergi/zendesk<folder>/<page-slug>`), which rules were applied, and what governance changed (field: before → after); and whether the link was registered in the Omnichannel app.
+Give a short summary: where it was saved (`https://da.live/form#/<org>/<site><folder>/<page-slug>`), which rules were applied, and what governance changed (field: before → after); and whether the link was registered in the Omnichannel app.
 
 ## When to ask
 

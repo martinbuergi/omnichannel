@@ -3,9 +3,9 @@ const KEY = 'omni-links-mock';
 const STORE = '/.da/omni/links.json';
 
 const initialPage = () => ({
-  heroTitle: 'The AI-first service company',
-  heroSubtitle: 'Resolve every customer issue with AI agents',
-  stats: [['22K+', 'AI customers'], ['4.8B', 'Resolutions per year']],
+  heroTitle: 'The all-in-one platform',
+  heroSubtitle: 'Everything your team needs in one place',
+  stats: [['20K+', 'Customers'], ['5M', 'Orders per year']],
   ctaHeading: 'Start your free trial',
   pricing: 'Plans start at $19',
 });

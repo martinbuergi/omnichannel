@@ -54,7 +54,7 @@ Skip this step when there is no **New skill** or **New channel**.
 Then `content_read` the page and list its blocks: each `div` with a class directly inside a section. The first class is the block name, the others are variants (write them with a dot: `hp-cta.banner`). Number them in page order with a short preview:
 
 ```
-1. hp-hero — "Customer service that just works" (heading, 2 paragraphs, 1 link, 1 image)
+1. hp-hero — "The all-in-one platform" (heading, 2 paragraphs, 1 link, 1 image)
 2. hp-stats — 4 items ("98% satisfaction", …)
 3. hp-cta.banner — "Start your free trial" (heading, 1 link)
 ```

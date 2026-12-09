@@ -140,13 +140,13 @@ Channel skills don't invent a channel's tone. They read the brand's rules from *
 - **Always on**: a skill never skips this step. If the channel has no rule of its own, Global rules still apply; if nothing matches, the summary lists the Active rules it saw. If the brand governance skill isn't connected, the skill stops and asks you to connect it.
 - **Recorded**: the applied rule IDs go into the doc's `governanceRules` field and the skill's summary (field: before → after).
 
-Example from the zendesk site. One hero on `/`, two channel rules:
+Example from a demo site. One hero on `/`, two channel rules:
 
 | | Rule | Title in the doc |
 |---|---|---|
-| Page | | AI-powered customer service platform |
-| Email doc | `brand_voice.writing-style.email-output`: "The subject should always start with \"Email version: \"" | Email version: AI-powered customer service platform |
-| App doc | `brand_voice.writing-style.app-output`: "The title should always start with \"App version: \"" | App version: AI-powered customer service platform |
+| Page | | The all-in-one platform |
+| Email doc | `brand_voice.writing-style.email-output`: "The subject should always start with \"Email version: \"" | Email version: The all-in-one platform |
+| App doc | `brand_voice.writing-style.app-output`: "The title should always start with \"App version: \"" | App version: The all-in-one platform |
 
 Change a rule in Experience Context and press **Re-sync** in the app: the skill applies the new rule to the doc. The page itself is never changed.
 
@@ -181,7 +181,7 @@ Recommended, as in the examples:
 - Run checks (required fields, lengths, URL formats) and stop with a question only when one fails.
 - End with a short summary: saved URL, rules applied and what they changed, link registered or not.
 
-Worked examples from the zendesk site: [`push-to-app`](examples/push-to-app/SKILL.md) (one block, `sourceBlock`) and [`push-to-email`](examples/push-to-email/SKILL.md) (five blocks, `order`, one quote out of many).
+Worked examples from a demo site: [`push-to-app`](examples/push-to-app/SKILL.md) (one block, `sourceBlock`) and [`push-to-email`](examples/push-to-email/SKILL.md) (five blocks, `order`, one quote out of many).
 
 ## Link store
 
@@ -219,7 +219,7 @@ For developers running their own copy of this repo. Sites only need *Set up a si
    ```
    Then trigger a sync with `POST https://admin.hlx.page/code/martinbuergi/omnichannel/main/*`. The preview CDN may keep
    serving a cached 404 for a few minutes.
-3. Open it on a content site: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/martinbuergi/zendesk`
+3. Open it on a content site: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`
 4. Then follow *Set up a site*, using your own host in the panel `path`.
 
 ## Demo / local development
@@ -246,7 +246,7 @@ Outside of DA (or with `?mock=1`) the app runs on demo data kept in localStorage
 | `skills/omni-link/SKILL.md` | The link skill (same for every site) |
 | `skills/omni-setup/SKILL.md` | The quick setup skill (same for every site) |
 | `skills/push-to-channel/SKILL.md` | Template for a new channel skill |
-| `examples/push-to-{app,email}/SKILL.md` | The zendesk channel skills |
+| `examples/push-to-{app,email}/SKILL.md` | Example channel skills from a demo site; replace `<org>` and `<site>` (also in `recipe.json`) before use |
 
 ## Limitations / next steps
 

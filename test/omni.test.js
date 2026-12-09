@@ -10,9 +10,9 @@ import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js'
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
 
 const page = () => ({
-  heroTitle: 'The AI-first service company',
+  heroTitle: 'The all-in-one platform',
   heroSubtitle: 'Resolve every issue',
-  stats: [['22K+', 'AI customers']],
+  stats: [['20K+', 'Customers']],
   ctaHeading: 'Start your free trial',
   pricing: 'Plans start at $19',
 });
@@ -81,11 +81,11 @@ test('an edit to a block the doc does not use keeps it in sync', () => {
 test('source changed, with the changed block and its text', () => {
   const html = emailHtml(page());
   const { doc, link } = linkFor(page(), html);
-  const edited = { ...page(), heroTitle: 'The AI-first company' };
+  const edited = { ...page(), heroTitle: 'The all-in-one company' };
   const status = linkStatus(link, current(edited, html, doc.used));
   assert.equal(status.state, 'source-changed');
   assert.deepEqual(status.changed.map((c) => c.key), ['hp-hero']);
-  assert.match(status.changed[0].after, /The AI-first company/);
+  assert.match(status.changed[0].after, /The all-in-one company/);
 });
 
 test('target edited, both changed, accept, missing, unlinked', () => {

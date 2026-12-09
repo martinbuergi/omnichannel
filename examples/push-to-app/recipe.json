@@ -3,9 +3,9 @@
   "channel": "app",
   "intent": "The homepage hero banner only. Every other block on the page is ignored.",
   "site": {
-    "org": "martinbuergi",
-    "repo": "zendesk",
-    "origin": "https://main--zendesk--martinbuergi.aem.page"
+    "org": "<org>",
+    "repo": "<site>",
+    "origin": "https://main--<site>--<org>.aem.page"
   },
   "schema": {
     "name": "channel-app",
