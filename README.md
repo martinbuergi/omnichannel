@@ -68,7 +68,7 @@ The skills save without asking and register the link, so afterwards just press *
 
 ### Channel settings
 
-Press **Settings** in the full app to set up the channels. Each row is one channel:
+Press **Settings** in the full app to set up the channels. The button only shows for users who can write `/.da/omni/channels.json` (DA permission, read from the `x-da-actions` header). Each row is one channel:
 
 | Field | Meaning | Default |
 |---|---|---|

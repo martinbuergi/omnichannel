@@ -53,6 +53,12 @@ export function createDaBackend({
       const res = await call(`${DA}/source${site}${path}`, { method: 'POST', body });
       if (!res.ok) throw new Error(`Save ${path}: HTTP ${res.status}`);
     },
+    // DA's permission for a path ("x-da-actions: /repo/path=read,write"), also for files that don't exist yet.
+    async canWrite(path) {
+      const res = await call(`${DA}/source${site}${path}`, { method: 'HEAD', cache: 'no-store' });
+      const actions = res.headers.get('x-da-actions');
+      return actions ? actions.split('=').pop().split(',').includes('write') : false;
+    },
     // Skill names from the site config's `skills` sheet (used by Coworker), for suggestions.
     async listSkills() {
       const res = await call(`${DA}/config${site}/`);

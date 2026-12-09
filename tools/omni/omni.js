@@ -17,6 +17,7 @@ const state = {
   store: readStore(null),
   channels: [], // from CHANNELS_PATH: { name, skill, path, prompt }
   settings: null, // draft channel rows while the Settings view is open
+  canConfigure: false, // user may write the channel config (shows Settings)
   skills: [], // skill names from the site config, for suggestions
   newPage: '',
   rows: [],
@@ -569,7 +570,7 @@ function render() {
   app.replaceChildren(...[
     h('header', { class: 'top' },
       h('h1', {}, 'Omnichannel'),
-      state.backend && !state.focus && !state.settings ? h('button', {
+      state.backend && state.canConfigure && !state.focus && !state.settings ? h('button', {
         type: 'button', class: 'btn', disabled: state.busy, onclick: SETTINGS.open, title: 'Set up channels, skills and folders',
       }, 'Settings') : null),
     state.backend && !state.settings ? toolbar() : null,
@@ -621,6 +622,13 @@ async function boot() {
   }
   if (state.backend.mode === 'mock' && !state.message) {
     state.message = { tone: 'informative', text: 'Demo mode: open this app from da.live to work on a real site.' };
+  }
+  if (!state.focus) {
+    // Settings is only offered to users who can save the channel config; DA enforces it on save too.
+    state.backend.canWrite?.(CHANNELS_PATH).then((ok) => {
+      state.canConfigure = ok;
+      render();
+    }).catch(() => {});
   }
   await refresh(state.message);
 }

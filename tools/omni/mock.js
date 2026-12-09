@@ -75,6 +75,7 @@ export function createMockBackend({ storage = globalThis.localStorage, setPrompt
     async read(path) { return state.files[path] ?? null; },
     async readJson(path) { return state.json[path] ?? null; },
     async writeJson(path, data) { state.json[path] = data; persist(); },
+    async canWrite() { return true; },
     async listSkills() { return ['omni-link', 'push-to-app', 'push-to-email']; },
     editUrl: (path) => `#edit:${path}`,
     formUrl: (path) => `#form:${path}`,
