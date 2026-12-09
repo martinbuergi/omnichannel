@@ -17,8 +17,9 @@ Channel content is created by agent skills, e.g. in Coworker (`push-to-email`, `
 |---|---|---|
 | Full app | `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>` | All source pages and their channel docs |
 | Editor panel | Library → **Omnichannel** while editing a page | Only the channel docs of the open page |
+| Demo (no site needed) | [full app](https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html?mock=1) · [panel view](https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html?mock=1&page=/) | Demo data in your browser; **Demo: simulate changes** shows every status |
 
-The `#/<org>/<site>` hash selects the site. Without it, the app assumes it runs as the editor panel and uses the page open in the editor.
+Replace `<org>/<site>` with your DA site, e.g. `#/acme/website`. The hash selects the site. Without it, the app assumes it runs as the editor panel and uses the page open in the editor.
 
 ## Set up a site
 
