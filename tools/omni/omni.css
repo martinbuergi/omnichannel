@@ -78,8 +78,9 @@ code { font: 12px/1.4 ui-monospace, Menlo, monospace; }
 .btn.active { background: var(--gray-200); }
 .btn:disabled { opacity: .45; cursor: default; }
 
-select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--gray-300); }
-.switch { display: flex; gap: 4px; align-items: center; font-size: 13px; }
+select, input { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--gray-300); }
+.new-page { display: inline-flex; gap: 4px; }
+.new-page input, .source-filter { width: 150px; }
 
 .message {
   margin: 0 0 12px;
@@ -97,8 +98,8 @@ table.links { width: 100%; border-collapse: collapse; }
 table.links th, table.links td { text-align: left; padding: 8px; vertical-align: top; border-bottom: 1px solid var(--gray-200); }
 table.links thead th { font-size: 12px; color: var(--gray-600); font-weight: 600; }
 tr.group th { background: var(--gray-50); font-weight: 600; padding-top: 10px; }
-td.blocks code { display: inline-block; margin: 0 4px 4px 0; }
-td.blocks code { background: var(--gray-100); padding: 0 6px; border-radius: 4px; }
+.group-actions { float: right; font-weight: 400; }
+td.blocks code { display: inline-block; margin: 0 4px 4px 0; background: var(--gray-100); padding: 0 6px; border-radius: 4px; }
 td.blocks code.changed { background: #ffebd0; color: var(--notice); }
 td.blocks code.missing { background: #ffddd6; color: var(--negative); text-decoration: line-through; }
 td.actions { text-align: right; white-space: nowrap; }
@@ -130,7 +131,3 @@ tr.detail td { background: var(--gray-50); }
   tr.group th, tr.detail td { display: block; }
 }
 
-.group-actions { float: right; font-weight: 400; }
-.group-actions select, select.generate { font-size: 13px; }
-.new-page { display: inline-flex; gap: 4px; }
-.new-page input, .source-filter { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--gray-300); width: 150px; }

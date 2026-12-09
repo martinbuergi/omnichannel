@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
-  upsertLink, findLink, wordDiff, toSheet, readStore, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
+  upsertLink, findLink, wordDiff, toSheet, readStore, needsAction, nextAction, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -197,4 +197,16 @@ test('accept marks local edits; a skill re-run (pending row) clears them', () =>
   const pending = readStore({ ':type': 'sheet', data: [{ ...row, snapshot: '', targetHash: '' }] }).links[0];
   const regenerated = baselinePending(pending, { doc, sourceBlocks: current(page(), html, doc.used).sourceBlocks, targetHash: doc.hash });
   assert.equal(linkStatus(regenerated, current(page(), html, doc.used)).state, 'in-sync');
+});
+
+test('a snapshot that cannot be read is treated like a skill-registered link, not a crash', () => {
+  const store = readStore({ ':type': 'sheet', data: [{ target: '/omnichannel/app/index.html', channel: 'app', source: '/index.html', snapshot: '{broken' }] });
+  assert.equal(store.links[0].pending, true);
+});
+
+test('needs action: open problems only; local edits and unlinked are deliberate', () => {
+  ['source-changed', 'both-changed', 'target-edited', 'source-missing', 'target-missing', 'not-linked', 'error']
+    .forEach((s) => assert.equal(needsAction(s), true, s));
+  ['in-sync', 'local-edits', 'unlinked', 'pending'].forEach((s) => assert.equal(needsAction(s), false, s));
+  assert.equal(nextAction('local-edits'), 'override');
 });

@@ -25,9 +25,6 @@ export function createDaBackend({
 
   return {
     mode: 'da',
-    org,
-    repo,
-    label: `${org}/${repo}`,
     async listDocs(folder, depth = 4) {
       const out = [];
       const walk = async (path, level) => {

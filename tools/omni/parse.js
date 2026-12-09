@@ -119,7 +119,6 @@ export function parseChannelDoc(html, target, Parser) {
     channel,
     sourcePage: meta.sourcePage ?? null,
     source: meta.sourcePage ? toDaPath(meta.sourcePage) : null,
-    governanceRules: meta.governanceRules ?? null,
     used,
     hash: hash(targetText),
     isChannelDoc: Boolean(schema && meta.sourcePage),

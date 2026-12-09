@@ -1,5 +1,6 @@
 // In-memory backend for demos and tests (?mock=1). State survives reloads in localStorage.
 const KEY = 'omni-links-mock';
+const STORE = '/.da/omni/links.json';
 
 const initialPage = () => ({
   heroTitle: 'The AI-first service company',
@@ -68,9 +69,6 @@ export function createMockBackend({ storage = globalThis.localStorage, setPrompt
 
   return {
     mode: 'mock',
-    org: 'mock',
-    repo: 'zendesk',
-    label: 'mock/zendesk (demo data)',
     async listDocs(folder) {
       return Object.keys(state.files).filter((path) => path.startsWith(`${folder}/`)).sort();
     },
@@ -101,6 +99,13 @@ export function createMockBackend({ storage = globalThis.localStorage, setPrompt
       'Run push-to-email and push-to-app (re-sync)': () => {
         state.files['/omnichannel/email/index.html'] = emailHtml(state.page);
         state.files['/omnichannel/app/index.html'] = appHtml(state.page);
+        // Like the real skills: register the link with an empty snapshot, so the app takes a new baseline.
+        const store = state.json[STORE];
+        if (Array.isArray(store?.data)) {
+          store.data = store.data.map((link) => ({
+            ...link, snapshot: '', targetHash: '', localEdits: 'false',
+          }));
+        }
       },
       'Delete the stats block on the page': () => {
         state.page.stats = [];

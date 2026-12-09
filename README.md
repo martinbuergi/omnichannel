@@ -2,7 +2,7 @@
 
 Prototype of a [DA](https://da.live) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
 
-Variations are created by Coworker skills (`push-to-email`, `push-to-app`). The app **starts** them (Create / update), **stores the link** and **watches it**.
+Channel content is created by Coworker skills (`push-to-email`, `push-to-app`). The app **starts** the skills (Create / update), **stores the link** between page and channel doc, and **watches** both sides for changes.
 
 ```
  page /index.html ──(skill: push-to-email)──▶ /omnichannel/email/index.html
@@ -11,56 +11,98 @@ Variations are created by Coworker skills (`push-to-email`, `push-to-app`). The 
    hp-cta.banner
 ```
 
-## What it does
+## Where to open it
 
-1. **Discover**: lists every Structured Content document under `/omnichannel/**` that names a `sourcePage` (written by the skills), and the page blocks it was generated from (`order` / `sourceBlock` in the doc).
-2. **Link**: stores a snapshot (hash + text) of each source block and of the channel doc in `/.da/omni/links.json`.
-3. **Check**: compares the snapshot with the current page and doc:
-
-| Status | Meaning | Action |
+| | URL | Shows |
 |---|---|---|
-| In sync | Nothing changed since the last sync | – |
-| Source changed | A block the doc was generated from changed on the page | **Re-sync** (prompt for the skill), **Compare**, **Accept** |
-| Edited in channel | Someone edited the channel doc by hand | Accept, or Re-sync to overwrite |
-| Both changed | Page and doc changed (e.g. after a re-sync) | Compare, Accept |
-| Local edits | Accepted by hand: the doc is kept as is and differs from what the skill would generate | **Sync from source** (re-runs the skill), Unlink |
-| Source missing | Page or one of its blocks was deleted | Unlink / Forget |
-| Channel doc missing | The doc was deleted | Forget |
-| Unlinked | Detached on purpose; no longer tracked | Relink |
-| Not linked yet | Doc found, no relationship stored | Link |
+| Full app | `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>` | All source pages and their channel docs |
+| Editor panel | Library → **Omnichannel** while editing a page | Only the channel docs of the open page |
 
-Edits to blocks a doc does **not** use (e.g. pricing) don't make it stale.
+The `#/<org>/<site>` hash selects the site. Without it, the app assumes it runs as the editor panel and uses the page open in the editor.
 
-A **Filter source pages** text field (full app only) narrows the list to pages whose path contains the text.
+## How it works
 
-**Re-sync** builds a prompt (`Use the push-to-email skill to update the email channel from page / …`) and sends it to the Coworker chat (`actions.setPrompt`) or copies it to the clipboard. After the skill ran, press **Check again**; the skill re-registers the link, which clears *Local edits*.
+1. **Discover**: lists every Structured Content document under `/omnichannel/**` that names a `sourcePage` (written by the skills), and the page blocks it was generated from (`order` or `sourceBlock` in the doc).
+2. **Link**: stores a snapshot (hash and text) of each of those source blocks and a hash of the channel doc in `/.da/omni/links.json`. The skills write this link themselves when they save; docs found without a link can be linked by hand (**Link** / **Link all**).
+3. **Check**: on every load and on **Check again**, compares the snapshot with the current page and doc.
+
+Only the blocks a doc was generated from count: editing another block on the page (e.g. pricing) doesn't make the doc stale. A block counts as changed when its text, image or link targets change.
+
+### Statuses and actions
+
+The main action for each status is highlighted.
+
+| Status | Meaning | Actions |
+|---|---|---|
+| In sync | Nothing changed since the last sync | Unlink |
+| Source changed | A block the doc was generated from changed on the page | **Re-sync**, Compare, Accept, Unlink |
+| Edited in channel | Someone edited the channel doc by hand | **Accept**, Re-sync, Unlink |
+| Both changed | The page changed and the doc was edited by hand | **Compare**, Re-sync, Accept, Unlink |
+| Local edits | Accepted earlier: the doc is kept as is, so it differs from what the skill would generate from the page | **Sync from source**, Unlink |
+| Linked by skill | A skill just wrote the link; the app takes the snapshot on this check | (automatic) |
+| Source missing | The page, or a block the doc uses, was deleted | Compare, Unlink, Forget |
+| Channel doc missing | The channel doc was deleted | Forget |
+| Unlinked | Detached on purpose; changes are no longer tracked | **Relink**, Forget |
+| Not linked yet | Channel doc found, no link stored | **Link** |
+
+- **Re-sync** / **Sync from source**: sends a prompt for the channel's skill to the Coworker chat (or copies it to the clipboard when the chat isn't available), e.g. `Use the push-to-email skill to update the email channel from page /. It overwrites /omnichannel/email/index.html. Save without asking.` Send it, then press **Check again**. The skill re-registers the link, so the row returns to *In sync* (and *Local edits* is cleared).
+- **Accept**: keeps the channel doc as it is and takes the current page and doc as the new reference. No content is changed. The row then shows *Local edits* until the skill runs again.
+- **Compare**: shows a word diff of each changed block (page text at the last sync vs. now) and lists blocks that are gone.
+- **Unlink** / **Relink**: stop / resume tracking; the link record is kept. **Forget**: deletes the link record.
+
+### Toolbar
+
+- Status counters (e.g. `1 source changed`, `2 in sync`).
+- Filter: **All**, **Needs action** (source changed, both changed, edited in channel, missing, not linked, error), or one channel.
+- **Filter source pages** (full app only): shows pages whose path contains the text.
+- **Create / update…** (see below), **Link all**, **Check again**.
 
 ## Create / update channel content
 
-A **Create / update…** dropdown sits on every source page group, and in the toolbar. In the full app the toolbar dropdown uses the page typed in the field next to it. In the editor panel there is just one dropdown, for the page that is open, and the panel lists only that page's channel docs. **Create / update all** sends one prompt that runs every channel's skill for the page, one after another. Picking a single channel sends a prompt for that channel's skill to the Coworker chat (or copies it): *create* if the page has no doc for that channel yet, *update* (overwrite the existing doc) if it does. The skills register the link themselves (see below), so afterwards just press **Check again**.
+A **Create / update…** dropdown sits on every source page group and in the toolbar. In the full app the toolbar dropdown uses the page typed in the field next to it (e.g. `/products`); in the editor panel it uses the open page.
 
-Channels come from a DA sheet `/.da/omni/channels.json` (`https://da.live/sheet#/<org>/<site>/.da/omni/channels`):
+- Picking a channel sends a prompt for that channel's skill: *Create* if the page has no doc for the channel yet, *Update* (overwrite) if it does.
+- **Create / update all** sends one prompt that runs every channel's skill for the page, one after another, with one summary at the end.
+
+The skills save without asking and register the link, so afterwards just press **Check again**.
+
+### Channel config
+
+Channels come from the DA sheet `/.da/omni/channels.json` (edit at `https://da.live/sheet#/<org>/<site>/.da/omni/channels`):
 
 | name | skill | prompt (optional) |
 |---|---|---|
 | app | push-to-app | |
 | email | push-to-email | |
 
-`prompt` overrides the default text; placeholders `{skill}`, `{channel}`, `{page}`, `{target}`. Without the sheet, channels found in existing docs are offered with `push-to-<channel>`. Re-sync uses the same skill.
+`prompt` replaces the default prompt text; placeholders `{skill}`, `{channel}`, `{page}`, `{target}`. Without the sheet, channels found in existing docs are offered with the skill `push-to-<channel>`. Re-sync uses the same skill.
 
-## Relationship store
+## The skills
 
-`/.da/omni/links.json` in the content repo, as a DA sheet (open it at
-`https://da.live/sheet#/<org>/<site>/.da/omni/links`). One row per channel doc, all values strings:
+The `push-to-app` and `push-to-email` skills live in the site's DA config (`skills` sheet, and as files under `/.da/skills/`). Each generates a channel Structured Content doc under `/omnichannel/<channel>/…` from a page, saves it, and then **links** it: it upserts its row in `/.da/omni/links.json` (matched by `target`) with `channel`, `source`, `sourceBlocks`, `linkedAt`/`syncedAt`, `unlinked: false`, and an **empty** `snapshot` and `targetHash`.
 
-| target | channel | source | sourceBlocks | unlinked | localEdits | unlinkedAt | syncedAt | linkedAt | schema | targetHash | snapshot |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| /omnichannel/email/index.html | email | /index.html | hp-hero, hp-stats | false | false | | … | … | channel-email | … | `[{"key":"hp-hero","hash":"…","text":"…"}]` |
+On its next check the app sees the empty snapshot (*Linked by skill*), takes the snapshot from the current page and doc, and saves it, so the link starts as *In sync*. Caveat: the snapshot is taken when the app next opens, not when the skill ran, so an edit made in between is not detected.
 
-`snapshot` holds the hash and text of each source block at the last sync (used for change detection and the diff);
-`targetHash` is the hash of the channel doc at the last sync. The older `{ version, links: [...] }` JSON is still read.
+## Link store
 
-**Links registered by skills.** After saving, the `push-to-*` skills upsert their row (matched by `target`) with an empty `snapshot` and `targetHash`. The app shows such a row as *Linked by skill* and, on its next check, takes the baseline from the current page and doc and saves it, so the link starts as *In sync*. Caveat: the baseline is taken when the app next opens, not when the skill ran, so an edit in between is not detected.
+`/.da/omni/links.json` in the content repo, as a DA sheet (open it at `https://da.live/sheet#/<org>/<site>/.da/omni/links`). One row per channel doc, all values strings:
+
+| Column | |
+|---|---|
+| target | Channel doc path, e.g. `/omnichannel/email/index.html` (the key) |
+| channel | `email`, `app`, … |
+| source | Source page path, e.g. `/index.html` |
+| sourceBlocks | Blocks the doc was generated from, e.g. `hp-hero, hp-stats, hp-cta.banner` (for reading) |
+| unlinked | `true` when detached |
+| localEdits | `true` after Accept, until the skill runs again |
+| unlinkedAt, syncedAt, linkedAt | ISO timestamps |
+| schema | Structured Content schema of the doc, e.g. `channel-email` |
+| targetHash | Hash of the channel doc at the last sync |
+| snapshot | JSON: `[{ key, name, variant, hash, text }]` per source block at the last sync (change detection and diff) |
+
+An empty or unreadable `snapshot` makes the row *Linked by skill*, and the app takes a fresh snapshot. Saves read the latest file first and change only the affected rows, so two open tabs don't overwrite each other's links. The older `{ version, links: [...] }` JSON format is still read.
+
+**Why hashes and not the modified date?** The modified date only says that *something* in the page changed. The per-block hashes tell whether a block this doc uses changed, and the stored text makes the diff possible.
 
 ## Setup
 
@@ -75,10 +117,10 @@ Channels come from a DA sheet `/.da/omni/channels.json` (`https://da.live/sheet#
    ```
    Then trigger a sync with `POST https://admin.hlx.page/code/martinbuergi/omnichannel/main/*`. The preview CDN may keep
    serving a cached 404 for a few minutes.
-3. Open it as a DA app on a content site:
-   `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/martinbuergi/zendesk`
-4. Optional, as an editor panel: add a row to the site's `library` sheet
-   (`title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`). In the panel it shows the links of the open page only (toggle to show all).
+3. Open it on a content site: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/martinbuergi/zendesk`
+4. Editor panel: add a row to the site's `library` sheet
+   (`title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`).
+5. Optional: add the channel config sheet (above) and the skills to the site's DA config.
 
 ## Demo / local development
 
@@ -88,23 +130,25 @@ npm test           # model + parser tests (node:test, linkedom)
 npm start          # http://localhost:3333/tools/omni/omni.html?mock=1
 ```
 
-Outside of DA (or with `?mock=1`) the app runs on demo data stored in localStorage. Add `&page=/` to see the editor panel view. Use **Demo: simulate changes** to edit the hero, edit an unlinked block, hand-edit the email, re-run the skills or delete a block.
+Outside of DA (or with `?mock=1`) the app runs on demo data kept in localStorage. Add `&page=/` to see the editor panel view. **Demo: simulate changes** edits the hero, edits a block no doc uses, hand-edits the email, re-runs the skills (including the link step) or deletes a block; **Reset demo** starts over. `?nx=<branch>` loads the DA SDK from a da-nx branch.
 
 ## Files
 
 | File | |
 |---|---|
-| `tools/omni/model.js` | Store, hashing, status logic, word diff (no DOM) |
-| `tools/omni/parse.js` | Parses DA pages and channel docs |
-| `tools/omni/da.js` | DA admin API backend |
-| `tools/omni/mock.js` | Demo backend |
-| `tools/omni/omni.js` | UI |
+| `tools/omni/omni.html`, `omni.css` | Page shell and styles (wide table, stacked rows in the narrow panel) |
+| `tools/omni/omni.js` | UI: loading, checks, actions, rendering, DA SDK connection |
+| `tools/omni/model.js` | Link store format, hashing, statuses, prompts, word diff (no DOM, no network) |
+| `tools/omni/parse.js` | Parses DA pages (blocks) and channel docs (schema, source page, used blocks) |
+| `tools/omni/da.js` | DA admin API backend (list, read, save, prompt) |
+| `tools/omni/mock.js` | Demo backend with simulated edits |
+| `test/omni.test.js` | Tests for model and parser |
 
 ## Limitations / next steps
 
 - Block identity is "first block with that name (+ variant) on the page". Stable block IDs would make this robust.
 - A block counts as changed when any of its text, images or links change, even content the skill ignored.
-- The app can't tell whether a doc changed because of a re-sync or a hand edit → **Both changed** + Accept. Next: skills write the link themselves (source hashes in the doc meta or directly into `links.json`).
-- Per-field policies (`inherit` / `copy` / `channel`), read-only until detached.
+- The snapshot of a skill-registered link is taken when the app next opens (see *The skills*). The skill could write the hashes itself.
+- Accept is per doc. Per-field policies (`inherit` / `copy` / `channel`) and read-only copies until detached are not built.
 - "Also preview/publish linked content?" when publishing the page.
 - Approval (proposals) before a re-synced doc replaces the current one.

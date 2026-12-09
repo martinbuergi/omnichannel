@@ -1,7 +1,8 @@
 import {
   STORE_PATH, STATES, readStore, findLink, createLink, upsertLink, removeLink, linkStatus,
-  acceptCurrent, setUnlinked, resyncPrompt, nextAction, summary, byUrgency, wordDiff,
-  toPagePath, toDaPath, toSheet, baselinePending, CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
+  acceptCurrent, setUnlinked, resyncPrompt, nextAction, needsAction, countStates, byUrgency, wordDiff,
+  toPagePath, toDaPath, toSheet, baselinePending, blockKey,
+  CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -23,7 +24,6 @@ const state = {
   open: new Set(),
   busy: false,
   message: null,
-  checkedAt: null,
 };
 
 // ---------- tiny DOM helper ----------
@@ -110,8 +110,12 @@ async function loadRows() {
         targetHash: doc?.hash ?? null,
       };
       let status = { state: 'not-linked', changed: [], missing: [] };
-      if (link?.pending) status = { state: doc ? 'pending' : 'target-missing', changed: [], missing: [] };
-      else if (link) status = linkStatus(link, current);
+      if (link?.pending) {
+        let pendingState = 'pending';
+        if (!doc) pendingState = 'target-missing';
+        else if (!current.sourceBlocks) pendingState = 'source-missing';
+        status = { state: pendingState, changed: [], missing: [] };
+      } else if (link) status = linkStatus(link, current);
       return {
         target,
         source,
@@ -129,23 +133,23 @@ async function loadRows() {
   });
 }
 
-const foundOnly = (row) => (row.current.sourceBlocks ?? []).filter((block) => block.found);
+const foundBlocks = (row) => (row.current?.sourceBlocks ?? []).filter((block) => block.found);
 
-async function refresh(message) {
+// baseline: false on the reload right after saving, so a save that didn't stick can't loop.
+async function refresh(message, { baseline = true } = {}) {
   state.busy = true;
   render();
   try {
     state.rows = (await loadRows()).sort(byUrgency);
-    const pending = state.rows.filter((row) => row.state === 'pending' && row.current.sourceBlocks);
+    const pending = baseline ? state.rows.filter((row) => row.state === 'pending') : [];
     if (pending.length) {
       // Links written by a skill: take the baseline now, so they start as In sync.
       await updateStore((store) => pending.reduce((acc, row) => upsertLink(acc, baselinePending(
         findLink(acc, row.target) ?? row.link,
-        { doc: row.doc, sourceBlocks: foundOnly(row), targetHash: row.doc.hash },
+        { doc: row.doc, sourceBlocks: foundBlocks(row), targetHash: row.doc.hash },
       )), store), message ?? { tone: 'positive', text: `Now tracking ${pending.length === 1 ? 'the channel doc' : `${pending.length} channel docs`} a skill just created or updated. Changes to the page or the doc from here on will show up.` });
       return;
     }
-    state.checkedAt = new Date().toISOString();
     state.message = message ?? null;
   } catch (error) {
     state.message = { tone: 'negative', text: `Could not load: ${error.message}` };
@@ -161,15 +165,13 @@ async function updateStore(change, message) {
   try {
     const fresh = readStore(await state.backend.readJson(STORE_PATH));
     await state.backend.writeJson(STORE_PATH, toSheet(change(fresh)));
-    await refresh(message);
+    await refresh(message, { baseline: false });
   } catch (error) {
     state.busy = false;
     state.message = { tone: 'negative', text: error.message };
     render();
   }
 }
-
-const foundBlocks = (row) => (row.current.sourceBlocks ?? []).filter((block) => block.found);
 
 const ACTIONS = {
   link: (row) => {
@@ -182,7 +184,7 @@ const ACTIONS = {
   },
   accept: (row) => updateStore(
     (store) => upsertLink(store, acceptCurrent(findLink(store, row.target) ?? row.link, row.current)),
-    { tone: 'positive', text: `${row.target} marked as in sync.` },
+    { tone: 'positive', text: `Kept ${row.target} as it is. It shows as Local edits until the skill runs again.` },
   ),
   unlink: (row) => updateStore(
     (store) => upsertLink(store, setUnlinked(findLink(store, row.target) ?? row.link, true)),
@@ -279,7 +281,10 @@ function rowActions(row) {
     class: `btn small${id === primary ? ' primary' : ''}${id === 'compare' && state.open.has(row.target) ? ' active' : ''}`,
     disabled: state.busy || (id === 'link' && !row.doc),
     title: {
-      accept: 'Mark as in sync without changing any content. Use it when the channel doc is fine as it is.',
+      link: 'Start tracking this channel doc against its source page',
+      compare: 'Show what changed on the page since the last sync',
+      accept: 'Keep the channel doc as it is, without changing any content. It then shows as Local edits.',
+      relink: 'Track changes from the source page again',
       resync: `Ask Coworker to run ${channelSkill(state.channels, row.channel)} again`,
       override: `Discard the local edits: ask Coworker to regenerate the doc from the page with ${channelSkill(state.channels, row.channel)}`,
       unlink: 'Stop tracking changes from the source page',
@@ -307,7 +312,7 @@ function detail(row) {
     parts.push(h('p', {}, row.missing.map((key) => h('code', {}, key))));
   }
   if (row.state === 'both-changed') {
-    parts.push(h('p', { class: 'muted' }, 'The channel document changed as well. If it was re-synced, Accept. If it was edited by hand, Re-sync overwrites those edits.'));
+    parts.push(h('p', { class: 'muted' }, 'The channel document was edited as well. Re-sync overwrites those edits; Accept keeps the doc as it is.'));
   }
   if (!parts.length) parts.push(h('p', { class: 'muted' }, 'No block changes.'));
   return h('tr', { class: 'detail' }, h('td', { colspan: 6 }, parts));
@@ -315,7 +320,7 @@ function detail(row) {
 
 function channelRow(row) {
   const { backend } = state;
-  const blocks = (row.link?.blocks ?? row.doc?.used ?? []).map((block) => block.key ?? (block.variant ? `${block.name}.${block.variant}` : block.name));
+  const blocks = (row.link?.blocks ?? row.doc?.used ?? []).map((block) => block.key ?? blockKey(block));
   const changedKeys = new Set(row.changed.map((c) => c.key));
   const missingKeys = new Set(row.missing);
   const out = [h('tr', { class: `row state-${row.state}` },
@@ -341,7 +346,7 @@ function visibleRows() {
   if (state.focus) rows = rows.filter((row) => row.source === state.focus || row.target === state.focus);
   const query = state.focus ? '' : state.sourceFilter.trim().toLowerCase();
   if (query) rows = rows.filter((row) => [row.source ?? '', toPagePath(row.source ?? '')].some((v) => v.toLowerCase().includes(query)));
-  if (state.filter === 'action') rows = rows.filter((row) => nextAction(row.state) || ['source-missing', 'target-missing', 'error'].includes(row.state));
+  if (state.filter === 'action') rows = rows.filter((row) => needsAction(row.state));
   else if (state.filter !== 'all') rows = rows.filter((row) => row.channel === state.filter);
   return rows;
 }
@@ -394,12 +399,12 @@ function table(rows) {
 }
 
 function toolbar() {
-  const sum = summary(state.rows);
-  const notLinked = sum.counts['not-linked'] ?? 0;
+  const counts = countStates(state.rows);
+  const notLinked = counts['not-linked'] ?? 0;
   const channels = [...new Set(state.rows.map((row) => row.channel))].sort();
   return h('div', { class: 'toolbar' },
     h('div', { class: 'chips' },
-      Object.entries(sum.counts).sort(([a], [b]) => (STATES[a]?.rank ?? 9) - (STATES[b]?.rank ?? 9))
+      Object.entries(counts).sort(([a], [b]) => (STATES[a]?.rank ?? 9) - (STATES[b]?.rank ?? 9))
         .map(([key, count]) => badge(`${count} ${(STATES[key]?.label ?? key).toLowerCase()}`, STATES[key]?.tone))),
     h('div', { class: 'controls' },
       h('select', { onchange: (e) => { state.filter = e.target.value; render(); }, 'aria-label': 'Filter' },

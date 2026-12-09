@@ -41,24 +41,36 @@ export function emptyStore() {
   return { version: STORE_VERSION, links: [] };
 }
 
+const parseSnapshot = (text) => {
+  try {
+    const blocks = JSON.parse(text);
+    return Array.isArray(blocks) ? blocks : null;
+  } catch {
+    return null;
+  }
+};
+
 // Stored as a DA sheet (one row per link, all values strings) so it opens in da.live/sheet.
 // Readable columns first; `snapshot` holds the block hashes and text as JSON.
-const fromRow = (row) => ({
-  id: row.target,
-  target: row.target,
-  channel: row.channel,
-  schema: row.schema,
-  source: row.source,
-  blocks: row.snapshot ? JSON.parse(row.snapshot) : [],
+const fromRow = (row) => {
   // A skill registers a link without a snapshot; the app takes the baseline on its next check.
-  ...(row.snapshot ? {} : { pending: true, sourceBlocks: row.sourceBlocks ?? '' }),
-  targetHash: row.targetHash,
-  linkedAt: row.linkedAt,
-  syncedAt: row.syncedAt,
-  unlinked: row.unlinked === 'true',
-  ...(row.localEdits === 'true' ? { localEdits: true } : {}),
-  ...(row.unlinkedAt ? { unlinkedAt: row.unlinkedAt } : {}),
-});
+  // A snapshot that can't be read (e.g. edited by hand in the sheet) is treated the same way.
+  const blocks = row.snapshot ? parseSnapshot(row.snapshot) : null;
+  return {
+    target: row.target,
+    channel: row.channel,
+    schema: row.schema,
+    source: row.source,
+    blocks: blocks ?? [],
+    ...(blocks ? {} : { pending: true, sourceBlocks: row.sourceBlocks ?? '' }),
+    targetHash: row.targetHash,
+    linkedAt: row.linkedAt,
+    syncedAt: row.syncedAt,
+    unlinked: row.unlinked === 'true',
+    ...(row.localEdits === 'true' ? { localEdits: true } : {}),
+    ...(row.unlinkedAt ? { unlinkedAt: row.unlinkedAt } : {}),
+  };
+};
 
 export function toSheet(store) {
   const data = store.links.map((link) => ({
@@ -103,7 +115,6 @@ export function createLink({
   doc, sourceBlocks, targetHash, now = new Date().toISOString(),
 }) {
   return {
-    id: doc.target,
     target: doc.target,
     channel: doc.channel,
     schema: doc.schema,
@@ -257,15 +268,19 @@ export const nextAction = (state) => ({
   'source-changed': 'resync',
   'both-changed': 'compare',
   'target-edited': 'accept',
+  'local-edits': 'override',
   'not-linked': 'link',
   unlinked: 'relink',
 }[state] ?? null);
 
-export function summary(rows) {
+// States an author should look at ("Needs action" filter). Unlinked and Local edits are deliberate.
+const NEEDS_ACTION = new Set(['source-changed', 'both-changed', 'target-edited', 'source-missing', 'target-missing', 'not-linked', 'error']);
+export const needsAction = (state) => NEEDS_ACTION.has(state);
+
+export function countStates(rows) {
   const counts = {};
   rows.forEach((row) => { counts[row.state] = (counts[row.state] ?? 0) + 1; });
-  const needsAction = rows.filter((row) => ['source-changed', 'both-changed', 'source-missing', 'target-missing', 'not-linked'].includes(row.state)).length;
-  return { total: rows.length, counts, needsAction };
+  return counts;
 }
 
 export const byUrgency = (a, b) => (STATES[a.state]?.rank ?? 9) - (STATES[b.state]?.rank ?? 9)
