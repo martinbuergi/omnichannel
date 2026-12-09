@@ -27,7 +27,7 @@ What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). Th
 **Quick setup:** install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent and ask it to *"set up omnichannel"*.
 
 - **Site with channel skills**: it finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5) and creates the link sheet. No questions.
-- **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, drafts the skill `/.da/skills/push-to-<name>.md` from the template, adds the channel to the settings, and builds the first channel doc from the example page and links it.
+- **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, writes the skill `push-to-<name>` from the template and offers it as a download (it is not saved on the site), adds the channel to the settings, and builds the first channel doc from the example page and links it.
 - It ends with what is left: install the drafted skills in the agent (it hands each one over as a `push-to-<name>/SKILL.md` download, or as a copyable block if the agent cannot attach files; review its field mapping), add the editor panel (step 2), and any permission problems.
 
 Safe to run again: it only adds what is missing. The manual steps:
@@ -118,7 +118,7 @@ Four kinds of agent skills work with the app. Templates are in [`skills/`](skill
 |---|---|---|
 | `push-to-<channel>` (e.g. `push-to-app`, `push-to-email`) | Builds one channel Structured Content doc from a page: picks blocks, maps fields, applies brand governance, saves | `<channel folder>/<page>.html` |
 | [`omni-link`](skills/omni-link/SKILL.md) | Owns the link store: `link`, `unlink`, `remove`, `list` | `/.da/omni/links.json` |
-| [`omni-setup`](skills/omni-setup/SKILL.md) | Quick setup of a site (see *Set up a site*); on a new site it also creates schemas, skill drafts and the first docs | `channels.json`, an empty `links.json`, new `channel-<name>` schemas, `/.da/skills/push-to-<name>.md` drafts, first channel docs |
+| [`omni-setup`](skills/omni-setup/SKILL.md) | Quick setup of a site (see *Set up a site*); on a new site it also creates schemas, skill drafts and the first docs | `channels.json`, an empty `links.json`, new `channel-<name>` schemas, first channel docs (skills are offered as downloads, not saved) |
 | brand governance (Experience Context) | Provides the channel's writing rules | nothing |
 
 A channel skill never writes `links.json` itself. After saving it calls **omni-link** with `link`, passing `target`, `channel`, `schema`, `source` and `sourceBlocks`. omni-link upserts the row (matched by `target`) with empty `snapshot` and `targetHash`, and resets `localEdits`. So the store format lives in one place, and a new channel needs no link logic.
@@ -140,7 +140,7 @@ Example: an `sms` channel built from a page's hero.
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
 4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
 5. **Install the skill.** Install `push-to-sms` in your agent, see *Where skills live*.
-6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel. Or skip steps 1, 3, 5 and 6: ask the agent to *"add an sms channel"*. omni-setup asks for an example page and its blocks, then creates the schema, the skill draft and the channel settings (folder `/omnichannel/sms`); you install the draft and refine its mapping.
+6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel. Or skip steps 1, 3, 5 and 6: ask the agent to *"add an sms channel"*. omni-setup asks for an example page and its blocks, then creates the schema and the channel settings (folder `/omnichannel/sms`) and offers the skill as a download; you install it and refine its mapping.
 7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in Coworker, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
 
 ## Building a channel skill

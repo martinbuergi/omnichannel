@@ -1,6 +1,6 @@
 ---
 name: omni-setup
-description: "Set up the Omnichannel app on a DA site with almost no input. On a site with channel skills it finds them and writes the channel settings. On a new site (or for 'add an sms channel') it asks for channels, an example page and which parts of it to use, then creates the channel schema, drafts the push-to-<channel> skill, configures the channel and builds the first channel document. Use for 'set up omnichannel', 'quick setup', 'add a <name> channel', 'is omnichannel ready here'."
+description: "Set up the Omnichannel app on a DA site with almost no input. On a site with channel skills it finds them and writes the channel settings. On a new site (or for 'add an sms channel') it asks for channels, an example page and which parts of it to use, then creates the channel schema, writes the push-to-<channel> skill and offers it as a download, configures the channel and builds the first channel document. Use for 'set up omnichannel', 'quick setup', 'add a <name> channel', 'is omnichannel ready here'."
 status: approved
 license: Apache-2.0
 ---
@@ -10,7 +10,7 @@ license: Apache-2.0
 Sets up the [Omnichannel app](https://github.com/martinbuergi/omnichannel) on one DA site. Safe to run again: it only adds what is missing and never removes or changes existing channels, schemas, skills or documents.
 
 - Save without asking. Ask only the questions in step 4, and only what the request does not already say.
-- You may write: `/.da/omni/channels.json`, `/.da/omni/links.json` (only when missing), new schemas `/.da/forms/schemas/channel-<name>.html`, new skill drafts `/.da/skills/push-to-<name>.md`, and the first channel document. Never edit pages or anything that already exists (except adding rows to `channels.json`).
+- You may write: `/.da/omni/channels.json`, `/.da/omni/links.json` (only when missing), new schemas `/.da/forms/schemas/channel-<name>.html`, and the first channel document. Do not save skills on the site; hand them over as downloads. Never edit pages or anything that already exists (except adding rows to `channels.json`).
 - Never invent content. Schemas and skills are built from what is on the example page.
 
 ## 1. Site
@@ -98,7 +98,7 @@ Write `push-to-<name>` from the *Channel skill template* below:
 - One picked block: the document uses `sourceBlock`. Several: `order`. Delete the other option from step 4 of the draft.
 - Add a check for each `required` field and each URL field.
 
-Save it with `content_create` at `/.da/skills/push-to-<name>.md`. Do not overwrite an existing file.
+Do not save it on the site. Keep it for step 7 and hand it over in *Download*.
 
 ### 4c. Folder
 
@@ -141,7 +141,7 @@ Report these with the exact fix; do not try to change them.
 ```
 Omnichannel is set up on <org>/<site>.
 Channels: email (push-to-email → /omnichannel/email), app (push-to-app → /omnichannel/app)
-Created: schema channel-app, skill draft push-to-app, first doc /omnichannel/app/index.html (linked to /index.html)
+Created: schema channel-app, skill push-to-app (download below), first doc /omnichannel/app/index.html (linked to /index.html)
 
 To do:
 - Install the skill push-to-app (download below) and review its field mapping
@@ -159,7 +159,7 @@ After the report, hand over every skill drafted in this run as a file the user c
 - If you can attach or write files, attach it as `push-to-<name>/SKILL.md` (a folder with one `SKILL.md`, the usual skill layout).
 - Otherwise print the whole file in one fenced `markdown` block headed `push-to-<name>/SKILL.md`, so it can be copied as is.
 
-Also say it is saved on the site at `/.da/skills/push-to-<name>.md`. Do the same for a draft from an earlier run if the user asks for it. When no channel was created, end with a *Try it* prompt for the first ready channel: `Use the push-to-<name> skill to create the <name> channel from page /index.html. Save it in the folder /omnichannel/<name>. Save without asking.`
+This is the only copy, so always hand it over. When no channel was created, end with a *Try it* prompt for the first ready channel: `Use the push-to-<name> skill to create the <name> channel from page /index.html. Save it in the folder /omnichannel/<name>. Save without asking.`
 
 ---
 
