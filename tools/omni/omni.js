@@ -276,7 +276,7 @@ const SETTINGS = {
       state.backend.readConfig?.().catch(() => null) ?? null,
     ]);
     state.skills = skills ?? [];
-    state.entries = config ? configStatus(config) : null;
+    state.entries = config ? configStatus(config, state.backend.site, channelFolders(state.channels)) : null;
     if (state.settings) render();
   },
   // Adds the Apps card and the editor panel to the site config (only what is missing).
@@ -284,13 +284,15 @@ const SETTINGS = {
     state.busy = true;
     render();
     try {
-      const { config, added } = addConfigEntries(await state.backend.readConfig(), state.backend.site, appHostFrom(window.location.hostname));
+      const site = state.backend.site;
+      const folders = channelFolders(state.channels);
+      const { config, added } = addConfigEntries(await state.backend.readConfig(), site, appHostFrom(window.location.hostname), folders);
       if (added.length) await state.backend.writeConfig(config);
-      state.entries = configStatus(await state.backend.readConfig());
-      const names = { apps: 'Apps card', library: 'editor panel' };
+      state.entries = configStatus(await state.backend.readConfig(), site, folders);
+      const names = { apps: 'Apps card', library: 'editor panel', editor: 'form editor for channel docs' };
       state.message = {
         tone: 'positive',
-        text: added.length ? `Added the ${added.map((n) => names[n]).join(' and ')} to the site config.` : 'Already in the site config.',
+        text: added.length ? `Added the ${added.map((n) => names[n]).join(', ')} to the site config.` : 'Already in the site config.',
       };
     } catch (error) {
       state.message = { tone: 'negative', text: `Could not change the site config: ${error.message}` };
@@ -342,16 +344,17 @@ function entriesView() {
   const { entries } = state;
   if (!entries || !state.backend.writeConfig) return null;
   const site = state.backend.site ?? {};
-  const done = entries.apps && entries.library;
+  const done = entries.apps && entries.library && entries.editor;
   const status = (ok, label) => h('li', {}, `${ok ? '✓' : '–'} ${label}`);
   return h('div', { class: 'entries' },
     h('h2', {}, 'Find the app'),
     h('ul', { class: 'muted' },
       status(entries.apps, `Apps card on da.live/apps#/${site.org}/${site.repo}`),
-      status(entries.library, 'Editor panel (Library → Omnichannel)')),
+      status(entries.library, 'Editor panel (Library → Omnichannel)'),
+      status(entries.editor, 'Channel docs open in the form editor (editor.path)')),
     done ? null : h('button', {
       type: 'button', class: 'btn', onclick: SETTINGS.addEntries, disabled: state.busy,
-      title: 'Adds the missing rows to the apps and library sheets of the site config. Needs config rights.',
+      title: 'Adds the missing rows (apps and library sheets, editor.path) to the site config. Needs config rights.',
     }, 'Add to Apps and editor'));
 }
 

@@ -77,7 +77,7 @@ export function createMockBackend({ storage = globalThis.localStorage, setPrompt
     async writeJson(path, data) { state.json[path] = data; persist(); },
     async canWrite() { return true; },
     site: { org: 'demo', repo: 'site' },
-    async readConfig() { return state.config ?? { ':names': ['library'], library: { total: 0, limit: 0, offset: 0, data: [] } }; },
+    async readConfig() { return state.config ?? { ':names': ['data', 'library'], data: { total: 0, limit: 0, offset: 0, data: [] }, library: { total: 0, limit: 0, offset: 0, data: [] } }; },
     async writeConfig(config) { state.config = config; persist(); },
     async listSkills() { return ['omni-link', 'push-to-app', 'push-to-email']; },
     editUrl: (path) => `#edit:${path}`,

@@ -25,13 +25,13 @@ Replace `<org>/<site>` with your DA site, e.g. `#/acme/website`. The hash select
 
 What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). The app itself is already hosted; see *Hosting the app* only if you run your own copy.
 
-**Quick setup** (it also adds the Apps card and editor panel when the agent can write the site config; otherwise it points you to **Settings → Add to Apps and editor** in the app): install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent, connect the brand governance skill (see *Brand governance (Experience Context)*), and ask it to *"set up omnichannel"*.
+**Quick setup** (it also adds the Apps card, editor panel and form editor rule when the agent can write the site config; otherwise it points you to **Settings → Add to Apps and editor** in the app): install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent, connect the brand governance skill (see *Brand governance (Experience Context)*), and ask it to *"set up omnichannel"*.
 
 You need an agent that can read and write DA content (e.g. Coworker in DA, or an external agent with the DA tools) and has the brand governance skill connected.
 
 - **Site with channel skills**: it finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5) and creates the link sheet. No questions.
 - **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, writes the skill `push-to-<name>` from the template and offers it as a download (it is not saved on the site), adds the channel to the settings, and builds the first channel doc from the example page (with governance applied) and links it.
-- It ends with what is left: install the new skills in the agent (it hands each one over as a `push-to-<name>/SKILL.md` download, or as a copyable block if the agent cannot attach files; review its field mapping), add the Apps card and editor panel (step 2) if it could not, and any permission problems.
+- It ends with what is left: install the new skills in the agent (it hands each one over as a `push-to-<name>/SKILL.md` download, or as a copyable block if the agent cannot attach files; review its field mapping), add the Apps card, editor panel and form editor (step 2) if it could not, and any permission problems.
 
 Safe to run again: it only adds what is missing. The manual steps:
 
@@ -43,6 +43,7 @@ Safe to run again: it only adds what is missing. The manual steps:
    - **Editor panel**: add a row to the `library` sheet:
    `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
    Authors then find it under Library → **Omnichannel** while editing a page.
+   - **Form editor for channel docs**: in the **first** sheet of the config (usually `data` or `flags`; DA only reads `editor.path` there) add `key: editor.path`, `value: /<org>/<site>/omnichannel=https://da.live/form#`, plus one row per custom channel folder. Channel docs then open in the form editor from the file list.
 3. **Add the omni-link skill**: install [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) in your agent (see *Where skills live*). It is the same for every site.
 4. **Add a channel skill** per channel, e.g. `push-to-email`, built from the template (see *Getting started: add a channel* and *Building a channel skill*), plus its Structured Content schema `channel-<name>`.
 5. **Configure the channels**: in the full app press **Settings**, add one row per channel (name, skill, folder, optional prompt) and **Save**. See *Channel settings*.
@@ -115,7 +116,7 @@ Press **Settings** in the full app to set up the channels. The button only shows
 
 **Save** writes the DA sheet `/.da/omni/channels.json` (you can also edit it at `https://da.live/sheet#/<org>/<site>/.da/omni/channels`; columns `name | skill | path | prompt`). The create prompt tells the skill the folder, e.g. `Use the push-to-sms skill to create the sms channel from page /. Save it in the folder /channels/sms. Save without asking.` Updates overwrite the existing doc wherever it is. Changing a folder or removing a channel doesn't move or delete existing docs; linked docs stay tracked.
 
-Settings also shows **Find the app**: whether the Apps card and the editor panel are in the site config. **Add to Apps and editor** adds the missing rows to the `apps` and `library` sheets (everything else in the config stays as it is). Saving the site config needs config rights; without them the app shows the error and a site admin can do it.
+Settings also shows **Find the app**: whether the Apps card, the editor panel and the form editor rule are in the site config. **Add to Apps and editor** adds the missing rows: `apps` and `library`, and an `editor.path` row (in the first sheet) for each channel folder that doesn't open in the form editor yet. Everything else in the config stays as it is. Saving the site config needs config rights; without them the app shows the error and a site admin can do it.
 
 Without the sheet, channels found in existing docs are offered with the skill `push-to-<channel>` and folder `/omnichannel/<channel>`. Re-sync uses the same skill.
 

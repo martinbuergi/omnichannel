@@ -395,20 +395,54 @@ export const configEntries = ({ org, repo }, host = APP_HOST) => {
 const hasEntry = (config, sheet) => (config?.[sheet]?.data ?? [])
   .some((row) => row.title === APP_TITLE || String(row.path ?? '').includes('/tools/omni/omni'));
 
+// `editor.path` rules open channel docs in the form editor. DA reads them (key/value rows) from the
+// first sheet of the site config; the longest matching prefix wins.
+export const FORM_EDITOR = 'https://da.live/form#';
+const firstSheet = (config) => config?.[':names']?.[0] ?? 'data';
+const editorRules = (config) => (config?.[firstSheet(config)]?.data ?? [])
+  .filter((row) => row.key === 'editor.path' && row.value)
+  .map((row) => String(row.value).split('='));
+
+// Channel folders whose docs do not open in the form editor yet.
+export function missingEditorPaths(config, { org, repo }, folders = [CHANNEL_ROOT]) {
+  const rules = editorRules(config);
+  return folders.filter((folder) => {
+    const path = `/${org}/${repo}${folder}`;
+    const match = rules.filter(([prefix]) => `${path}/`.startsWith(prefix))
+      .sort((a, b) => b[0].length - a[0].length)[0];
+    return !match?.[1]?.includes('/form#');
+  });
+}
+
 // Which of the entries are already in the DA site config (multi-sheet JSON).
-export const configStatus = (config) => ({ apps: hasEntry(config, 'apps'), library: hasEntry(config, 'library') });
+export const configStatus = (config, site, folders) => ({
+  apps: hasEntry(config, 'apps'),
+  library: hasEntry(config, 'library'),
+  editor: !site || missingEditorPaths(config, site, folders).length === 0,
+});
+
+const appendRows = (config, sheet, rows) => {
+  const existing = config[sheet] ?? { offset: 0, data: [] };
+  const data = [...(existing.data ?? []), ...rows];
+  config[sheet] = { ...existing, total: data.length, limit: data.length, offset: existing.offset ?? 0, data };
+  const names = config[':names'] ?? [];
+  if (!names.includes(sheet)) config[':names'] = [...names, sheet];
+};
 
 // Adds the missing entries; every other sheet, row and key stays as it is.
-export function addConfigEntries(config, site, host = APP_HOST) {
+export function addConfigEntries(config, site, host = APP_HOST, folders = [CHANNEL_ROOT]) {
   const out = structuredClone(config ?? {});
   const added = [];
+  const missing = missingEditorPaths(out, site, folders);
+  if (missing.length) {
+    appendRows(out, firstSheet(out), missing.map((folder) => ({
+      key: 'editor.path', value: `/${site.org}/${site.repo}${folder}=${FORM_EDITOR}`,
+    })));
+    added.push('editor');
+  }
   Object.entries(configEntries(site, host)).forEach(([sheet, row]) => {
     if (hasEntry(out, sheet)) return;
-    const existing = out[sheet] ?? { offset: 0, data: [] };
-    const data = [...(existing.data ?? []), row];
-    out[sheet] = { ...existing, total: data.length, limit: data.length, offset: existing.offset ?? 0, data };
-    const names = out[':names'] ?? [];
-    if (!names.includes(sheet)) out[':names'] = [...names, sheet];
+    appendRows(out, sheet, [row]);
     added.push(sheet);
   });
   if (added.length && !out[':type']) out[':type'] = 'multi-sheet';
