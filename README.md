@@ -162,7 +162,7 @@ Recommended, as in the examples:
 - Run checks (required fields, lengths, URL formats) and stop with a question only when one fails.
 - End with a short summary: saved URL, rules applied and what they changed, link registered or not.
 
-Worked examples in the zendesk site: `push-to-app` (one block, `sourceBlock`) and `push-to-email` (five blocks, `order`, one quote out of many).
+Worked examples from the zendesk site: [`push-to-app`](examples/push-to-app/SKILL.md) (one block, `sourceBlock`) and [`push-to-email`](examples/push-to-email/SKILL.md) (five blocks, `order`, one quote out of many).
 
 ## Link store
 
@@ -227,6 +227,7 @@ Outside of DA (or with `?mock=1`) the app runs on demo data kept in localStorage
 | `skills/omni-link/SKILL.md` | The link skill (same for every site) |
 | `skills/omni-setup/SKILL.md` | The quick setup skill (same for every site) |
 | `skills/push-to-channel/SKILL.md` | Template for a new channel skill |
+| `examples/push-to-{app,email}/SKILL.md` | The zendesk channel skills |
 
 ## Limitations / next steps
 
