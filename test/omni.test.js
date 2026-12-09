@@ -48,6 +48,12 @@ test('reads the blocks a channel doc uses, with variants', () => {
   ]);
   const app = parseChannelDoc(appHtml(page()), '/omnichannel/app/index.html', DOMParser);
   assert.deepEqual(app.used, [{ name: 'hp-hero', variant: null }]);
+  const dotted = parseChannelDoc(`<body><main><div><div class="da-form">
+    <div><div><h3>x-schema-name</h3></div><div><p>channel-sms</p></div></div>
+    <div><div><h3>sourcePage</h3></div><div><p>/</p></div></div></div>
+    <div class="channel-sms"><div><div><h3>order</h3></div><div><ul><li>hp-hero</li><li>hp-cta.banner</li></ul></div></div></div>
+    </div></main></body>`, '/omnichannel/sms/index.html', DOMParser);
+  assert.deepEqual(dotted.used, [{ name: 'hp-hero', variant: null }, { name: 'hp-cta', variant: 'banner' }]);
 });
 
 test('matches page blocks by name and variant', () => {

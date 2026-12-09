@@ -24,7 +24,13 @@ The `#/<org>/<site>` hash selects the site. Without it, the app assumes it runs 
 
 What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). The app itself is already hosted; see *Hosting the app* only if you run your own copy.
 
-**Quick setup:** install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent and ask it to *"set up omnichannel"*. It finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5), creates the link sheet, and lists what is left with exact steps: the editor panel (step 2), missing skills or schemas, and permission problems. Safe to run again; it only adds missing channels. The manual steps:
+**Quick setup:** install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent and ask it to *"set up omnichannel"*.
+
+- **Site with channel skills**: it finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5) and creates the link sheet. No questions.
+- **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, drafts the skill `/.da/skills/push-to-<name>.md` from the template, adds the channel to the settings, and builds the first channel doc from the example page and links it.
+- It ends with what is left: install the drafted skills in the agent (and review their field mapping), add the editor panel (step 2), and any permission problems.
+
+Safe to run again: it only adds what is missing. The manual steps:
 
 1. **Open the full app**: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`. It works right away; with no channel docs yet the table is empty.
 2. **Add the editor panel** (optional, recommended): in the site's DA config (`https://da.live/config#/<org>/<site>/`), add a row to the `library` sheet:
@@ -112,7 +118,7 @@ Four kinds of agent skills work with the app. Templates are in [`skills/`](skill
 |---|---|---|
 | `push-to-<channel>` (e.g. `push-to-app`, `push-to-email`) | Builds one channel Structured Content doc from a page: picks blocks, maps fields, applies brand governance, saves | `<channel folder>/<page>.html` |
 | [`omni-link`](skills/omni-link/SKILL.md) | Owns the link store: `link`, `unlink`, `remove`, `list` | `/.da/omni/links.json` |
-| [`omni-setup`](skills/omni-setup/SKILL.md) | Quick setup of a site (see *Set up a site*); run once, or again after adding a channel | `/.da/omni/channels.json`, an empty `links.json` |
+| [`omni-setup`](skills/omni-setup/SKILL.md) | Quick setup of a site (see *Set up a site*); on a new site it also creates schemas, skill drafts and the first docs | `channels.json`, an empty `links.json`, new `channel-<name>` schemas, `/.da/skills/push-to-<name>.md` drafts, first channel docs |
 | brand governance (Experience Context) | Provides the channel's writing rules | nothing |
 
 A channel skill never writes `links.json` itself. After saving it calls **omni-link** with `link`, passing `target`, `channel`, `schema`, `source` and `sourceBlocks`. omni-link upserts the row (matched by `target`) with empty `snapshot` and `targetHash`, and resets `localEdits`. So the store format lives in one place, and a new channel needs no link logic.
@@ -134,7 +140,7 @@ Example: an `sms` channel built from a page's hero.
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
 4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
 5. **Install the skill.** Install `push-to-sms` in your agent, see *Where skills live*.
-6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel. Or ask the agent to *"set up omnichannel"*: omni-setup adds `sms` with the default folder `/omnichannel/sms`.
+6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel. Or skip steps 1, 3, 5 and 6: ask the agent to *"add an sms channel"*. omni-setup asks for an example page and its blocks, then creates the schema, the skill draft and the channel settings (folder `/omnichannel/sms`); you install the draft and refine its mapping.
 7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in Coworker, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
 
 ## Building a channel skill
@@ -145,7 +151,7 @@ A channel skill can do whatever the channel needs, as long as it keeps this cont
 |---|---|
 | Save new docs as `<folder>/<page-slug>.html`, using the folder from the prompt ("Save it in the folder …", default `/omnichannel/<channel>`); on update overwrite the path the prompt names | The app lists docs in the channel folders; re-runs overwrite instead of duplicating |
 | Write a `da-form` block with `x-schema-name`, `sourcePage` and `channel` | The app finds channel docs and their source page through it |
-| Name the source blocks: `sourceBlock` (one block) or an `order` list in the root block (several) | The app tracks exactly those blocks; edits elsewhere on the page are ignored |
+| Name the source blocks: `sourceBlock` (one block) or an `order` list in the root block (several); variants as `hp-cta.banner` (or a `variant` field in the block's item, as push-to-email does) | The app tracks exactly those blocks; edits elsewhere on the page are ignored |
 | Call **omni-link** `link` after saving, with the same block names (`hp-cta.banner` for variants) | Registers the link so the app shows it right away |
 | Save without asking; never edit the source page | The app starts skills with "Save without asking" prompts and expects the doc afterwards |
 

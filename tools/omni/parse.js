@@ -99,10 +99,12 @@ export function parseChannelDoc(html, target, Parser) {
 
   let names = Array.isArray(root.order) ? root.order : [];
   if (!names.length && meta.sourceBlock) names = [meta.sourceBlock];
-  const used = names.map((name) => {
-    const value = root[name];
+  const used = names.map((entry) => {
+    // "hp-cta.banner" names the variant directly; otherwise it comes from the block's `variant` field.
+    const [name, dotted] = entry.split('.');
+    const value = root[entry] ?? root[name];
     const first = Array.isArray(value) ? value[0] : value;
-    const variant = resolve(first)?.variant ?? null;
+    const variant = dotted || resolve(first)?.variant || null;
     return { name, variant };
   });
 

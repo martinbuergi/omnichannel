@@ -1,21 +1,21 @@
 ---
 name: omni-setup
-description: "Set up the Omnichannel app on a DA site with almost no input: finds the channels from the installed push-to-<channel> skills and the channel-<name> schemas, writes the channel settings (/.da/omni/channels.json), checks omni-link and the link sheet, and lists what is left (editor panel, permissions, missing skills or schemas) with exact steps. Use for 'set up omnichannel', 'quick setup for omnichannel on this site', 'which channels are configured', 'is omnichannel ready here'."
+description: "Set up the Omnichannel app on a DA site with almost no input. On a site with channel skills it finds them and writes the channel settings. On a new site (or for 'add an sms channel') it asks for channels, an example page and which parts of it to use, then creates the channel schema, drafts the push-to-<channel> skill, configures the channel and builds the first channel document. Use for 'set up omnichannel', 'quick setup', 'add a <name> channel', 'is omnichannel ready here'."
 status: approved
 license: Apache-2.0
 ---
 
 # Omnichannel quick setup
 
-Sets up the [Omnichannel app](https://github.com/martinbuergi/omnichannel) on one DA site. Run it again at any time: it only adds what is missing and never removes or changes channels that are already configured.
+Sets up the [Omnichannel app](https://github.com/martinbuergi/omnichannel) on one DA site. Safe to run again: it only adds what is missing and never removes or changes existing channels, schemas, skills or documents.
 
-- Save without asking. Ask only when the site is unknown, or when no channel can be found at all.
-- The only file you write is `/.da/omni/channels.json` (and `/.da/omni/links.json` when it does not exist). Never edit pages, channel documents, schemas or skills.
-- Never invent a channel. A channel needs a `push-to-<name>` skill or a `channel-<name>` schema on the site.
+- Save without asking. Ask only the questions in step 4, and only what the request does not already say.
+- You may write: `/.da/omni/channels.json`, `/.da/omni/links.json` (only when missing), new schemas `/.da/forms/schemas/channel-<name>.html`, new skill drafts `/.da/skills/push-to-<name>.md`, and the first channel document. Never edit pages or anything that already exists (except adding rows to `channels.json`).
+- Never invent content. Schemas and skills are built from what is on the example page.
 
 ## 1. Site
 
-Use the site you are working on (`<org>/<site>`, e.g. from the open page or the session). Ask for it only if you cannot tell.
+Use the site you are working on (`<org>/<site>`, from the open page or the session). Ask only if you cannot tell. The site origin is `https://main--<site>--<org>.aem.page`.
 
 ## 2. Read what is there
 
@@ -23,74 +23,219 @@ Use the site you are working on (`<org>/<site>`, e.g. from the open page or the 
 | --- | --- | --- |
 | Channel settings | `content_read` `/.da/omni/channels.json` | First setup |
 | Link sheet | `content_read` `/.da/omni/links.json` | No links yet |
-| Schemas | List `/.da/forms/schemas/` and keep `channel-<name>.html` | No Structured Content channels yet |
-| Skills | Your installed skills: keep `push-to-<name>` (not `push-to-channel`, which is the template) and note whether `omni-link` is installed | |
+| Schemas | List `/.da/forms/schemas/` and keep `channel-<name>.html` | No channel schemas yet |
+| Skills | Your installed skills: keep `push-to-<name>` (not `push-to-channel`, the template); note whether `omni-link` is installed | |
 
-`channels.json` is a DA sheet: `{"total": n, "limit": n, "offset": 0, "data": [ {"name", "skill", "path", "prompt"} ], ":type": "sheet"}`. Every value is a string. Drop rows with an empty `name`.
+`channels.json` is a DA sheet: `{"total": n, "limit": n, "offset": 0, "data": [ {"name", "skill", "path", "prompt"} ], ":type": "sheet"}`. Every value is a string. Drop rows with an empty `name`. If you cannot list a folder, check `channel-<name>` for each `push-to-<name>` skill instead.
 
-If you cannot list a folder, check the schema `channel-<name>` for each `push-to-<name>` skill instead.
+## 3. Sort the channels
 
-## 3. Find the channels
+Collect every `<name>` from the `push-to-<name>` skills, the `channel-<name>` schemas, and channels the user names in the request.
 
-Collect every `<name>` from the `push-to-<name>` skills and the `channel-<name>` schemas. For each one:
-
-| Skill | Schema | Status | Action |
+| Skill | Schema | Status | Next |
 | --- | --- | --- | --- |
-| yes | yes | **Ready** | Add it |
-| yes | no | **Needs a schema** | Add it; report that `/.da/forms/schemas/channel-<name>.html` is missing |
-| no | yes | **Needs a skill** | Do not add it; report it (step 7) |
+| yes | yes | **Ready** | Step 5 |
+| yes | no | **Needs a schema** | Step 5; report the missing schema |
+| no | yes | **New skill** | Step 4: draft the skill for the existing schema |
+| no | no, but the user named it | **New channel** | Step 4: schema and skill |
 
-Rules for `<name>`: lowercase letters, digits and dashes, starting with a letter or digit. Skip and report any other.
+`<name>`: lowercase letters, digits and dashes, starting with a letter or digit. Skip and report any other.
 
-If nothing is found and `channels.json` has no rows, stop and ask: *"Which channels do you want (e.g. email, app)? There are no push-to-<channel> skills or channel-<name> schemas on this site yet."*
+If there are no channels at all (new site), every channel the user wants is a **New channel**: go to step 4.
 
-## 4. Write the channel settings
+## 4. New channels
 
-Start from the existing rows and keep them exactly as they are (name, skill, path, prompt). For each channel from step 3 that is **Ready** or **Needs a schema** and not yet in the sheet, add a row:
+Skip this step when there is no **New skill** or **New channel**.
+
+**Question 1** (only what the request does not say), e.g.:
+
+> Which channels do you want (e.g. *email*, *app*), and which page should I start from? Default: `<current page>`.
+
+Then `content_read` the page and list its blocks: each `div` with a class directly inside a section. The first class is the block name, the others are variants (write them with a dot: `hp-cta.banner`). Number them in page order with a short preview:
+
+```
+1. hp-hero — "Customer service that just works" (heading, 2 paragraphs, 1 link, 1 image)
+2. hp-stats — 4 items ("98% satisfaction", …)
+3. hp-cta.banner — "Start your free trial" (heading, 1 link)
+```
+
+**Question 2**:
+
+> Which parts go into each channel? E.g. `email: 1, 2, 3 · app: 1`
+
+Then, for each channel, using only the picked blocks:
+
+### 4a. Schema (New channel only)
+
+Build a JSON Schema from what the picked blocks contain. Name fields by what they are, not where they sit.
+
+| Content | Field |
+| --- | --- |
+| First heading | `title` (string), always `required` |
+| Next heading | `subtitle` (string) |
+| Paragraph text | `description` (string, `"x-semantic-type": "long-text"`) |
+| Image | `image` (string) |
+| Link or button | `cta` (object with `label` and `url`, both strings) |
+| Repeated items (rows or cards of the same shape) | `items` (array of objects; the fields of one item) |
+
+- With several blocks, prefix each block's fields with the block name (`hp-hero-title`, `hp-stats-items`) and add `title` for the document (the first heading).
+- Give every property a readable `title` (`"Hero Title"`). Set `"title"` of the schema to `<Name> channel`.
+
+Save it with `content_create` at `/.da/forms/schemas/channel-<name>.html`:
+
+```html
+<body><header></header><main><div><pre><code>{ …the JSON Schema, pretty-printed, & < > escaped… }</code></pre></div></main><footer></footer></body>
+```
+
+For **New skill**, `content_read` the existing schema instead and map to its fields.
+
+### 4b. Skill draft
+
+Write `push-to-<name>` from the *Channel skill template* below:
+
+- Replace `{channel}` with `<name>`, `{org}` and `{repo}` with the site, `{which blocks}` with the picked block names.
+- Fill the mapping table in step 2 with one row per schema field: the block and how to find the value by what it is (e.g. "the first `h1`/`h2`", "the link whose text is a call to action", "the `img` `src`").
+- One picked block: the document uses `sourceBlock`. Several: `order`. Delete the other option from step 4 of the draft.
+- Add a check for each `required` field and each URL field.
+
+Save it with `content_create` at `/.da/skills/push-to-<name>.md`. Do not overwrite an existing file.
+
+### 4c. Folder
+
+New channels use `/omnichannel/<name>` unless the user named another folder.
+
+## 5. Channel settings
+
+Keep the existing rows exactly as they are. Add a row for each channel that is not there yet (all statuses except skipped names):
 
 | Column | Value |
 | --- | --- |
 | `name` | `<name>` |
 | `skill` | `push-to-<name>` |
-| `path` | `/omnichannel/<name>` (the folder for its documents) |
-| `prompt` | `""` (the app's default prompt) |
+| `path` | `/omnichannel/<name>` (or the folder from 4c) |
+| `prompt` | `""` |
 
-If no row was added, skip to step 5. Otherwise:
+If rows were added: set `total` and `limit` to the row count and `offset` to `0`, keep other `:` keys, `content_update` the file (`content_create` if missing), then `content_read` it and check the rows.
 
-1. Set `total` and `limit` to the number of rows and `offset` to `0`. Keep other `:` keys (e.g. `:colWidths`).
-2. `content_update` `/.da/omni/channels.json` (`content_create` if it did not exist).
-3. `content_read` it again and check every row is there.
+## 6. Link sheet
 
-The folders do not need to exist; they are created when a skill saves the first document.
+If `/.da/omni/links.json` does not exist, `content_create` it with `{"total": 0, "limit": 0, "offset": 0, "data": [], ":type": "sheet"}`. Never change an existing one.
 
-## 5. Link sheet
+## 7. First document (new channels only)
 
-If `/.da/omni/links.json` does not exist, `content_create` it with `{"total": 0, "limit": 0, "offset": 0, "data": [], ":type": "sheet"}`. This also shows whether you can write there. Never change an existing one.
+For each channel drafted in step 4, follow the draft's own steps once for the example page: build the document, save it in the channel folder, and register the link with **omni-link** (if omni-link is not installed, skip the link and say so). This proves the skill works and gives the Omnichannel app something to show.
 
-## 6. Check what you cannot set
+If a check in the draft fails (e.g. a required field is empty), fix the draft's mapping once and retry; if it still fails, report it and continue.
 
-Do not try to change these; report them in step 7 with the exact fix.
+## 8. What you cannot set
 
-- **omni-link** not installed: install [`omni-link`](https://github.com/martinbuergi/omnichannel/blob/main/skills/omni-link/SKILL.md) in this agent. Channel skills call it to register their links.
-- **Editor panel**: you cannot read the site config, so always give the step. In `https://da.live/config#/<org>/<site>/`, add a row to the `library` sheet: `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`. Skip it if the user says it is already there.
-- **Permissions**: if a write in step 4 or 5 failed, the user needs write access there. Authors need write on `/.da/omni/links.json` and the channel folders; admins on `/.da/omni/channels.json`.
+Report these with the exact fix; do not try to change them.
 
-## 7. Report
+- **Install the drafted skills** (`/.da/skills/push-to-<name>.md`) in the agent, so the app's **Create / update…** can run them. In Coworker: add them to the site's skills.
+- **omni-link** not installed: install [`omni-link`](https://github.com/martinbuergi/omnichannel/blob/main/skills/omni-link/SKILL.md).
+- **Editor panel** (you cannot read the site config, so always mention it unless the user says it is there): in `https://da.live/config#/<org>/<site>/`, add to the `library` sheet `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
+- **Permissions**: if a write failed, the user needs write access there (authors: `/.da/omni/links.json` and the channel folders; admins: `/.da/omni/channels.json`).
 
-Keep it short:
+## 9. Report
 
 ```
 Omnichannel is set up on <org>/<site>.
 Channels: email (push-to-email → /omnichannel/email), app (push-to-app → /omnichannel/app)
-Added now: app        ← or "nothing, already configured"
+Created: schema channel-app, skill draft push-to-app, first doc /omnichannel/app/index.html (linked to /index.html)
 
 To do:
-- Add the editor panel: <step from 6>
-- sms has a schema but no skill: build push-to-sms from the template
-  https://github.com/martinbuergi/omnichannel/blob/main/skills/push-to-channel/SKILL.md
+- Install the skill draft push-to-app (/.da/skills/push-to-app.md) and review its field mapping
+- Add the editor panel: …
 
 Open the app: https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>
-Try it: "Use the push-to-email skill to create the email channel from page /index.html. Save it in the folder /omnichannel/email. Save without asking."
 ```
 
-Leave out the *To do* list when nothing is left. The *Try it* prompt uses the first ready channel.
+Leave out lines that do not apply. When no channel was created, end with a *Try it* prompt for the first ready channel: `Use the push-to-<name> skill to create the <name> channel from page /index.html. Save it in the folder /omnichannel/<name>. Save without asking.`
+
+---
+
+## Channel skill template
+
+Copy everything between the lines, replacing the `{placeholders}`.
+
+````markdown
+---
+name: push-to-{channel}
+description: "Push {which blocks} of a page to the {channel} channel. Builds one structured-content document that follows the `channel-{channel}` schema, applies the brand's {channel}-channel governance rules when available, saves it in the channel folder (default /omnichannel/{channel}), then registers the page → document link via the omni-link skill. Use for 'push this page to {channel}', 'create / update / re-sync the {channel} content from a page'."
+status: approved
+license: Apache-2.0
+---
+
+# Push to {channel}
+
+Build one structured-content {channel} document from a page. Drafted by omni-setup; review the mapping in step 2.
+
+- Never edit the source page or the schema. The only file you write is the output document; the link is registered by the omni-link skill.
+- Never invent content. Leave out a field the page does not support.
+- Save without asking. Do not preview or publish the output.
+
+| What | Where |
+| --- | --- |
+| Schema | `/.da/forms/schemas/channel-{channel}.html` |
+| Output | `<folder>/<page-slug>.html`. `<folder>` is the folder named in the request ("Save it in the folder …"); when updating, overwrite the exact path the request names ("It overwrites …"); otherwise `/omnichannel/{channel}`. `/` → `<folder>/index.html`, `/sell` → `<folder>/sell.html` |
+| Site origin | `https://main--{repo}--{org}.aem.page` |
+
+## 1. Read
+
+1. `content_read` the schema (the JSON Schema is inside `<code>`). Note the properties and which are `required`.
+2. `content_read` the source page (default: the current page; `/` is `/index`).
+3. List the blocks: each `div` with a class directly inside a section. The first class is the block name, the others are variants.
+
+## 2. Pick and map
+
+Blocks: {block names, in page order}. Use the first block with that name (and variant) on the page.
+
+| Field | Block | How to find it |
+| --- | --- | --- |
+| `{field}` | `{block}` | {by what the content is} |
+
+- Copy text as written. Images: the `img` `src` as it appears. Links: make root-relative `href`s absolute with the site origin.
+
+**Checks.** If one fails, stop, show it and ask the user.
+
+- {one line per required field and URL field}
+
+## 3. Governance
+
+If a brand governance skill is available, get its Active rules for the {channel} channel (ID ends in `{channel}-output`, or the rule mentions the channel) plus Global rules, and apply them to plain text values only (never URLs, images, item count or order). Keep the applied rule IDs. If none is available, skip this step and use `none`.
+
+## 4. Build the document
+
+```html
+<body><header></header><main><div>
+<div class="da-form">
+  <div><div><h3>title</h3></div><div><p>{title}</p></div></div>
+  <div><div><h3>x-schema-name</h3></div><div><p>channel-{channel}</p></div></div>
+  <div><div><h3>sourcePage</h3></div><div><p>{source page path, e.g. /}</p></div></div>
+  <div><div><h3>sourceBlock</h3></div><div><p>{block; one-block channels only}</p></div></div>
+  <div><div><h3>channel</h3></div><div><p>{channel}</p></div></div>
+  <div><div><h3>governanceRules</h3></div><div><p>{rule IDs or none}</p></div></div>
+</div>
+<div class="channel-{channel}">
+  <div><div><h3>order</h3></div><div><ul><li>{block}</li>…</ul></div></div>   ← several-block channels only
+  … one row per filled field, in schema order …
+</div>
+</div></main><footer></footer></body>
+```
+
+- A text value is `<p>…</p>`; escape `&`, `<`, `>`.
+- An object is `<p>self://#{key}-{n}</p>`; an array of objects is `<ul><li>self://#{key}-{n}</li>…</ul>`. Each object's fields go in a block `<div class="{key} {key}-{n}">` after the root block, one row per field. Each `n` is used once per document.
+- Leave out empty fields.
+
+## 5. Save
+
+`content_create` the output path (`content_update` if it exists), then `content_read` it and check every value is there.
+
+## 6. Link
+
+Use **omni-link** `link` with `target` (the saved path with `.html`), `channel` `{channel}`, `schema` `channel-{channel}`, `source` (the page path with `.html`, `/` → `/index.html`) and `sourceBlocks` (the block names, comma-separated, page order). If omni-link is not available, say the user should press **Link** in the Omnichannel app.
+
+## 7. Summary
+
+Saved URL (`https://da.live/form#/{org}/{repo}<folder>/<page-slug>`), blocks used, rules applied, link registered or not.
+````
