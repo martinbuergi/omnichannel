@@ -369,9 +369,9 @@ export function wordDiff(before = '', after = '') {
 export const APP_TITLE = 'Omnichannel';
 export const APP_HOST = { owner: 'martinbuergi', repo: 'omnichannel' };
 
-// Where this copy of the app is hosted (main--<repo>--<owner>.aem.live), so self-hosted copies point to themselves.
+// Where this copy of the app is hosted (main--<repo>--<owner>.aem.live, or .preview.da.live inside da.live), so self-hosted copies point to themselves.
 export function appHostFrom(hostname = '') {
-  const match = hostname.match(/^[^-.]+--([^.]+)--([^.]+)\.aem\.(live|page)$/);
+  const match = hostname.match(/^[^-.]+--([^.]+)--([^.]+)\.(aem\.live|aem\.page|preview\.da\.live)$/);
   return match ? { owner: match[2], repo: match[1] } : APP_HOST;
 }
 

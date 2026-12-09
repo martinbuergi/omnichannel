@@ -257,6 +257,7 @@ test('addConfigEntries adds only missing Apps and library rows and keeps the res
 
 test('appHostFrom finds a self-hosted copy and falls back to the default host', () => {
   assert.deepEqual(appHostFrom('main--omni--acme.aem.live'), { owner: 'acme', repo: 'omni' });
+  assert.deepEqual(appHostFrom('main--omni-x--acme.preview.da.live'), { owner: 'acme', repo: 'omni-x' });
   assert.deepEqual(appHostFrom('localhost'), { owner: 'martinbuergi', repo: 'omnichannel' });
   const { config } = addConfigEntries({}, { org: 'a', repo: 'b' }, appHostFrom('main--omni--acme.aem.live'));
   assert.equal(config.library.data[0].path, 'https://main--omni--acme.aem.live/tools/omni/omni.html');
