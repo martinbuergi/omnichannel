@@ -143,7 +143,7 @@ The site config is not a content file, so `content_*` tools cannot change it. On
 2. For `apps` and `library`, add the row only if no row has `title` `Omnichannel` or a `path` containing `/tools/omni/omni`. For `editor.path`, add a row only for a folder no existing `editor.path` prefix already sends to `/form#`. Create a missing sheet and add its name to `:names` (with no sheets at all, create `data` first so it is the first sheet). Set `total` and `limit` to the row count.
 3. Keep every other sheet, row and key exactly as it is, then save and read back.
 
-Otherwise do not try. The Omnichannel app can add both: in the full app, **Settings → Add to Apps and editor** (needs config rights on the site). Point the user there in step 8.
+Otherwise do not try. The Omnichannel app adds them: when you open the full app it shows **Add to Apps and editor** at the top while rows are missing (needs config rights on the site). Point the user there in step 8.
 
 ## 8. What you cannot set
 
@@ -151,7 +151,7 @@ Report these with the exact fix; do not try to change them.
 
 - **Install the drafted skills** in the user's agent, so the app's **Create / update…** can run them. Hand each one over as a download (see *Download* below).
 - **omni-link** not installed: give the download link [`omni-link/SKILL.md`](https://raw.githubusercontent.com/martinbuergi/omnichannel/main/skills/omni-link/SKILL.md) (source: [GitHub](https://github.com/martinbuergi/omnichannel/blob/main/skills/omni-link/SKILL.md)).
-- **Apps card, editor panel and form editor**, only if step 7b could not add them: open the app (`https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`) → **Settings → Add to Apps and editor** (one click, needs config rights). Without config rights, a site admin can do it, or add the rows from step 7b by hand in `https://da.live/config#/<org>/<site>/`.
+- **Apps card, editor panel and form editor**, only if step 7b could not add them: open the app (`https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`) and press **Add to Apps and editor** at the top (one click, needs config rights). Without config rights, a site admin can do it, or add the rows from step 7b by hand in `https://da.live/config#/<org>/<site>/`.
 - **Permissions**: if a write failed, the user needs write access there (authors: `/.da/omni/links.json` and the channel folders; admins: `/.da/omni/channels.json`).
 
 ## 9. Report
@@ -164,7 +164,7 @@ Governance on the first doc: brand_voice.writing-style.app-output, <global rule 
 
 To do:
 - Install the skill push-to-app (download below) and review its field mapping
-- Add the Apps card, editor panel and form editor: open the app → Settings → Add to Apps and editor (only if step 7b could not)
+- Add the Apps card, editor panel and form editor: open the app and press Add to Apps and editor at the top (only if step 7b could not)
 
 Open the app: https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>
 ```

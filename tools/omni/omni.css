@@ -138,6 +138,7 @@ header.top { display: flex; justify-content: space-between; align-items: center;
 .settings { margin-top: 16px; }
 .settings h2 { font-size: 16px; margin: 0 0 4px; }
 .settings .entries { margin: 16px 0; }
+.entries-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .settings .entries ul { list-style: none; padding: 0; margin: 4px 0 8px; }
 .settings table.channels { width: 100%; border-collapse: collapse; margin: 12px 0 8px; }
 .settings table.channels th {

@@ -340,6 +340,26 @@ const SETTINGS = {
   },
 };
 
+// Main-view prompt when the app is missing from the site config (agents usually can't write it).
+async function checkEntries() {
+  const config = await state.backend.readConfig?.().catch(() => null);
+  if (!config) return;
+  state.entries = configStatus(config, state.backend.site, channelFolders(state.channels));
+  render();
+}
+
+function entriesNotice() {
+  const { entries } = state;
+  if (!entries || !state.backend.writeConfig || state.settings || state.focus) return null;
+  if (entries.apps && entries.library && entries.editor) return null;
+  return h('div', { class: 'message notice entries-notice', role: 'status' },
+    h('span', {}, 'Omnichannel is not fully in the site config yet (Apps card, editor panel, form editor for channel docs).'),
+    h('button', {
+      type: 'button', class: 'btn', onclick: SETTINGS.addEntries, disabled: state.busy,
+      title: 'Adds the missing rows (apps and library sheets, editor.path) to the site config. Needs config rights.',
+    }, 'Add to Apps and editor'));
+}
+
 function entriesView() {
   const { entries } = state;
   if (!entries || !state.backend.writeConfig) return null;
@@ -622,6 +642,7 @@ function render() {
       }, 'Settings') : null),
     state.backend && !state.settings ? toolbar() : null,
     state.message ? h('p', { class: `message ${state.message.tone}`, role: 'status' }, state.message.text) : null,
+    state.backend ? entriesNotice() : null,
     state.settings ? settingsView() : null,
     state.backend && !state.settings ? table(rows) : null,
     state.backend && !state.settings ? demoBar() : null,
@@ -678,6 +699,7 @@ async function boot() {
     }).catch(() => {});
   }
   await refresh(state.message);
+  if (!state.focus) await checkEntries();
 }
 
 boot();
