@@ -636,7 +636,7 @@ function siteFromHash() {
 
 async function connectDa() {
   const nx = params.get('nx') ? `https://${params.get('nx')}--da-nx--adobe.aem.live` : 'https://da.live';
-  const timeout = new Promise((_, reject) => { setTimeout(() => reject(new Error('No answer from DA after 8 seconds')), 8000); });
+  const timeout = new Promise((_, reject) => { setTimeout(() => reject(new Error('No answer from Experience Workspace after 8 seconds')), 8000); });
   const { default: DA_SDK } = await Promise.race([import(`${nx}/nx/utils/sdk.js`), timeout]);
   const sdk = await Promise.race([DA_SDK, timeout]);
   const ctx = sdk.context ?? {};

@@ -1,13 +1,13 @@
 ---
 name: omni-setup
-description: "Set up the Omnichannel app on a DA site with almost no input. On a site with channel skills it finds them and writes the channel settings. On a new site (or for 'add an sms channel') it asks for channels, an example page and which parts of it to use, then creates the channel schema, writes the push-to-<channel> skill and offers it as a download, configures the channel and builds the first channel document. Use for 'set up omnichannel', 'quick setup', 'add a <name> channel', 'is omnichannel ready here'."
+description: "Set up the Omnichannel app on an EW site with almost no input. On a site with channel skills it finds them and writes the channel settings. On a new site (or for 'add an sms channel') it asks for channels, an example page and which parts of it to use, then creates the channel schema, writes the push-to-<channel> skill and offers it as a download, configures the channel and builds the first channel document. Use for 'set up omnichannel', 'quick setup', 'add a <name> channel', 'is omnichannel ready here'."
 status: approved
 license: Apache-2.0
 ---
 
 # Omnichannel quick setup
 
-Sets up the [Omnichannel app](https://github.com/martinbuergi/omnichannel) on one DA site. Safe to run again: it only adds what is missing and never removes or changes existing channels, schemas, skills or documents.
+Sets up the [Omnichannel app](https://github.com/martinbuergi/omnichannel) on one Experience Workspace (EW, formerly DA) site. Safe to run again: it only adds what is missing and never removes or changes existing channels, schemas, skills or documents.
 
 - Save without asking. Ask only the questions in step 4, and only what the request does not already say.
 - You may write: `/.da/omni/channels.json`, `/.da/omni/links.json` (only when missing), new schemas `/.da/forms/schemas/channel-<name>.html`, and the first channel document. Do not save skills on the site; hand them over as downloads. Never edit pages or anything that already exists (except adding rows to `channels.json`).
@@ -26,7 +26,7 @@ Use the site you are working on (`<org>/<site>`, from the open page or the sessi
 | Schemas | List `/.da/forms/schemas/` and keep `channel-<name>.html` | No channel schemas yet |
 | Skills | Your installed skills: keep `push-to-<name>` (not `push-to-channel`, the template); note whether `omni-link` is installed | |
 
-`channels.json` is a DA sheet: `{"total": n, "limit": n, "offset": 0, "data": [ {"name", "skill", "path", "prompt"} ], ":type": "sheet"}`. Every value is a string. Drop rows with an empty `name`. If you cannot list a folder, check `channel-<name>` for each `push-to-<name>` skill instead.
+`channels.json` is an EW sheet: `{"total": n, "limit": n, "offset": 0, "data": [ {"name", "skill", "path", "prompt"} ], ":type": "sheet"}`. Every value is a string. Drop rows with an empty `name`. If you cannot list a folder, check `channel-<name>` for each `push-to-<name>` skill instead.
 
 ## 3. Sort the channels
 
@@ -135,7 +135,7 @@ These rows in the site config (`https://da.live/config#/<org>/<site>/`) make the
 | --- | --- | --- |
 | `apps` | `title: Omnichannel`, `description: See which channel content (email, app, …) was generated from which page, and what is out of date.`, `image: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni-card.svg`, `path: https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>` | A card on `https://da.live/apps#/<org>/<site>` (Your Apps) |
 | `library` | `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline` | The editor panel (Library → Omnichannel) |
-| the **first** sheet in `:names` (usually `data` or `flags`) | `key: editor.path`, `value: /<org>/<site>/omnichannel=https://da.live/form#`; one row per channel folder (e.g. `/<org>/<site>/channels/sms=…` for a custom folder) | Channel docs open in the form editor from the file list. DA only reads `editor.path` from the first sheet; the longest matching prefix wins |
+| the **first** sheet in `:names` (usually `data` or `flags`) | `key: editor.path`, `value: /<org>/<site>/omnichannel=https://da.live/form#`; one row per channel folder (e.g. `/<org>/<site>/channels/sms=…` for a custom folder) | Channel docs open in the form editor from the file list. EW only reads `editor.path` from the first sheet; the longest matching prefix wins |
 
 The site config is not a content file, so `content_*` tools cannot change it. Only if you have a config tool (e.g. `da_get_config` / `da_update_config`):
 

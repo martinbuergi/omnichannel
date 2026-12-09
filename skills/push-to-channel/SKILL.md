@@ -65,7 +65,7 @@ If the brand governance skill is not available, stop and ask the user to connect
 
 ## 4. Build the document
 
-Write the DA structured-content HTML:
+Write the EW structured-content HTML:
 
 ```html
 <body><header></header><main><div>

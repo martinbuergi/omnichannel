@@ -1,6 +1,6 @@
 # Omnichannel
 
-Prototype of a [DA](https://da.live) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
+Prototype of an [Experience Workspace](https://da.live) (EW, formerly DA) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
 
 Channel content is created by agent skills, e.g. in Coworker (`push-to-email`, `push-to-app`), which register their links through the `omni-link` skill. The app **starts** the skills (Create / update), **stores the link** between page and channel doc, and **watches** both sides for changes.
 
@@ -19,15 +19,15 @@ Channel content is created by agent skills, e.g. in Coworker (`push-to-email`, `
 | Editor panel | Library → **Omnichannel** while editing a page | Only the channel docs of the open page |
 | Demo (no site needed) | [full app](https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html?mock=1) · [panel view](https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html?mock=1&page=/) | Demo data in your browser; **Demo: simulate changes** shows every status |
 
-Replace `<org>/<site>` with your DA site, e.g. `#/acme/website`. The hash selects the site. Without it, the app assumes it runs as the editor panel and uses the page open in the editor.
+Replace `<org>/<site>` with your EW site, e.g. `#/acme/website`. The hash selects the site. Without it, the app assumes it runs as the editor panel and uses the page open in the editor.
 
 ## Set up a site
 
-What a site admin does once to use Omnichannel on a DA site (`<org>/<site>`). The app itself is already hosted; see *Hosting the app* only if you run your own copy.
+What a site admin does once to use Omnichannel on an EW site (`<org>/<site>`). The app itself is already hosted; see *Hosting the app* only if you run your own copy.
 
 **Quick setup** (it also adds the Apps card, editor panel and form editor rule when the agent can write the site config; otherwise it points you to **Settings → Add to Apps and editor** in the app): install [`omni-setup`](skills/omni-setup/SKILL.md) and [`omni-link`](skills/omni-link/SKILL.md) in your agent, connect the brand governance skill (see *Brand governance (Experience Context)*), and ask it to *"set up omnichannel"*.
 
-You need an agent that can read and write DA content (e.g. Coworker in DA, or an external agent with the DA tools) and has the brand governance skill connected.
+You need an agent that can read and write EW content (e.g. Coworker in EW, or an external agent with the EW tools) and has the brand governance skill connected.
 
 - **Site with channel skills**: it finds the channels from the installed `push-to-<channel>` skills and `channel-<name>` schemas, writes the channel settings (step 5) and creates the link sheet. No questions.
 - **New site** (or *"add an sms channel"*): it asks two questions: which channels and which example page, then which blocks of that page go into each channel (e.g. `email: 1, 2, 3 · app: 1`). It then creates the schema `channel-<name>` from those blocks, writes the skill `push-to-<name>` from the template and offers it as a download (it is not saved on the site), adds the channel to the settings, and builds the first channel doc from the example page (with governance applied) and links it.
@@ -36,18 +36,18 @@ You need an agent that can read and write DA content (e.g. Coworker in DA, or an
 Safe to run again: it only adds what is missing. The manual steps:
 
 1. **Open the full app**: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`. It works right away; with no channel docs yet the table is empty.
-2. **Add the app to Apps and the editor** (optional, recommended). Easiest: in the full app press **Settings → Add to Apps and editor** (needs config rights on the site; it only adds what is missing). Or by hand, in the site's DA config (`https://da.live/config#/<org>/<site>/`):
+2. **Add the app to Apps and the editor** (optional, recommended). Easiest: in the full app press **Settings → Add to Apps and editor** (needs config rights on the site; it only adds what is missing). Or by hand, in the site's EW config (`https://da.live/config#/<org>/<site>/`):
    - **Apps card**: add an `apps` sheet (if there is none) with the columns `title | description | image | path` and this row:
      `title: Omnichannel`, `description: See which channel content (email, app, …) was generated from which page, and what is out of date.`, `image: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni-card.svg`, `path: https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`.
      The app then shows under **Your Apps** on `https://da.live/apps#/<org>/<site>`. Keep the `#/<org>/<site>` in `path`: it tells the app which site to open.
    - **Editor panel**: add a row to the `library` sheet:
    `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
    Authors then find it under Library → **Omnichannel** while editing a page.
-   - **Form editor for channel docs**: in the **first** sheet of the config (usually `data` or `flags`; DA only reads `editor.path` there) add `key: editor.path`, `value: /<org>/<site>/omnichannel=https://da.live/form#`, plus one row per custom channel folder. Channel docs then open in the form editor from the file list.
+   - **Form editor for channel docs**: in the **first** sheet of the config (usually `data` or `flags`; EW only reads `editor.path` there) add `key: editor.path`, `value: /<org>/<site>/omnichannel=https://da.live/form#`, plus one row per custom channel folder. Channel docs then open in the form editor from the file list.
 3. **Add the omni-link skill**: install [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) in your agent (see *Where skills live*). It is the same for every site.
 4. **Add a channel skill** per channel, e.g. `push-to-email`, built from the template (see *Getting started: add a channel* and *Building a channel skill*), plus its Structured Content schema `channel-<name>`.
 5. **Configure the channels**: in the full app press **Settings**, add one row per channel (name, skill, folder, optional prompt) and **Save**. See *Channel settings*.
-6. **Check permissions** (DA access control):
+6. **Check permissions** (EW access control):
 
    | Who | Needs write on | For |
    |---|---|---|
@@ -82,7 +82,7 @@ The main action for each status is highlighted.
 | Unlinked | Detached on purpose; changes are no longer tracked | **Relink**, Forget |
 | Not linked yet | Channel doc found, no link stored | **Link** |
 
-- **Re-sync** / **Sync from source**: sends a prompt for the channel's skill to the DA chat (or copies it to the clipboard when the chat isn't available, e.g. for an external agent), e.g. `Use the push-to-email skill to update the email channel from page /. It overwrites /omnichannel/email/index.html. Save without asking.` Send it, then press **Check again**. The skill re-registers the link, so the row returns to *In sync* (and *Local edits* is cleared).
+- **Re-sync** / **Sync from source**: sends a prompt for the channel's skill to the EW chat (or copies it to the clipboard when the chat isn't available, e.g. for an external agent), e.g. `Use the push-to-email skill to update the email channel from page /. It overwrites /omnichannel/email/index.html. Save without asking.` Send it, then press **Check again**. The skill re-registers the link, so the row returns to *In sync* (and *Local edits* is cleared).
 - **Accept**: keeps the channel doc as it is and takes the current page and doc as the new reference. No content is changed. The row then shows *Local edits* until the skill runs again.
 - **Compare**: shows a word diff of each changed block (page text at the last sync vs. now) and lists blocks that are gone.
 - **Unlink** / **Relink**: stop / resume tracking; the link record is kept. **Forget**: deletes the link record.
@@ -105,7 +105,7 @@ The skills save without asking and register the link, so afterwards just press *
 
 ### Channel settings
 
-Press **Settings** in the full app to set up the channels. The button only shows for users who can write `/.da/omni/channels.json` (DA permission, read from the `x-da-actions` header). Each row is one channel:
+Press **Settings** in the full app to set up the channels. The button only shows for users who can write `/.da/omni/channels.json` (EW permission, read from the `x-da-actions` header). Each row is one channel:
 
 | Field | Meaning | Default |
 |---|---|---|
@@ -114,7 +114,7 @@ Press **Settings** in the full app to set up the channels. The button only shows
 | Folder | Where new docs for the channel are saved, any content folder (e.g. `/channels/sms`) | `/omnichannel/<channel>` |
 | Prompt | Replaces the default prompt; placeholders `{skill}`, `{channel}`, `{page}`, `{folder}`, `{target}` (existing doc, empty when creating) | built-in |
 
-**Save** writes the DA sheet `/.da/omni/channels.json` (you can also edit it at `https://da.live/sheet#/<org>/<site>/.da/omni/channels`; columns `name | skill | path | prompt`). The create prompt tells the skill the folder, e.g. `Use the push-to-sms skill to create the sms channel from page /. Save it in the folder /channels/sms. Save without asking.` Updates overwrite the existing doc wherever it is. Changing a folder or removing a channel doesn't move or delete existing docs; linked docs stay tracked.
+**Save** writes the EW sheet `/.da/omni/channels.json` (you can also edit it at `https://da.live/sheet#/<org>/<site>/.da/omni/channels`; columns `name | skill | path | prompt`). The create prompt tells the skill the folder, e.g. `Use the push-to-sms skill to create the sms channel from page /. Save it in the folder /channels/sms. Save without asking.` Updates overwrite the existing doc wherever it is. Changing a folder or removing a channel doesn't move or delete existing docs; linked docs stay tracked.
 
 Settings also shows **Find the app**: whether the Apps card, the editor panel and the form editor rule are in the site config. **Add to Apps and editor** adds the missing rows: `apps` and `library`, and an `editor.path` row (in the first sheet) for each channel folder that doesn't open in the form editor yet. Everything else in the config stays as it is. Saving the site config needs config rights; without them the app shows the error and a site admin can do it.
 
@@ -139,7 +139,7 @@ omni-link can also be used directly in your agent, e.g. *"which channel docs are
 
 ### Where skills live
 
-The skills are plain `SKILL.md` files. Where you install them depends on the agent harness that runs them (e.g. Coworker, or another agent with DA access); follow its docs. The app only needs the skill names (set in *Channel settings*) and sends its prompts to the agent chat, or copies them to the clipboard.
+The skills are plain `SKILL.md` files. Where you install them depends on the agent harness that runs them (e.g. Coworker, or another agent with EW access); follow its docs. The app only needs the skill names (set in *Channel settings*) and sends its prompts to the agent chat, or copies them to the clipboard.
 
 ## Brand governance (Experience Context)
 
@@ -164,7 +164,7 @@ Change a rule in Experience Context and press **Re-sync** in the app: the skill 
 
 Example: an `sms` channel built from a page's hero.
 
-1. **Schema.** Create the Structured Content schema `channel-sms` in DA (it is stored at `/.da/forms/schemas/channel-sms.html`; copy `channel-app` as a starting point). Its fields are what the channel needs, e.g. `text` (max 160), `url`.
+1. **Schema.** Create the Structured Content schema `channel-sms` in EW (it is stored at `/.da/forms/schemas/channel-sms.html`; copy `channel-app` as a starting point). Its fields are what the channel needs, e.g. `text` (max 160), `url`.
 2. **Governance rule (optional).** Add a rule for the channel in Experience Context, e.g. ID `brand_voice.writing-style.sms-output`, "Keep it under 160 characters, no emoji". Without one, the skill still applies the brand's Global rules.
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
 4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
@@ -195,7 +195,7 @@ Worked examples from a demo site: [`push-to-app`](examples/push-to-app/SKILL.md)
 
 ## Link store
 
-`/.da/omni/links.json` in the content repo, as a DA sheet (open it at `https://da.live/sheet#/<org>/<site>/.da/omni/links`). One row per channel doc, all values strings:
+`/.da/omni/links.json` in the content repo, as an EW sheet (open it at `https://da.live/sheet#/<org>/<site>/.da/omni/links`). One row per channel doc, all values strings:
 
 | Column | |
 |---|---|
@@ -240,17 +240,17 @@ npm test           # model + parser tests (node:test, linkedom)
 npm start          # http://localhost:3333/tools/omni/omni.html?mock=1
 ```
 
-Outside of DA (or with `?mock=1`) the app runs on demo data kept in localStorage. Add `&page=/` to see the editor panel view. **Demo: simulate changes** edits the hero, edits a block no doc uses, hand-edits the email, re-runs the skills (including the link step) or deletes a block; **Reset demo** starts over. `?nx=<branch>` loads the DA SDK from a da-nx branch.
+Outside of EW (or with `?mock=1`) the app runs on demo data kept in localStorage. Add `&page=/` to see the editor panel view. **Demo: simulate changes** edits the hero, edits a block no doc uses, hand-edits the email, re-runs the skills (including the link step) or deletes a block; **Reset demo** starts over. `?nx=<branch>` loads the EW SDK from a da-nx branch.
 
 ## Files
 
 | File | |
 |---|---|
 | `tools/omni/omni.html`, `omni.css` | Page shell and styles (wide table, stacked rows in the narrow panel) |
-| `tools/omni/omni.js` | UI: loading, checks, actions, channel settings, rendering, DA SDK connection |
+| `tools/omni/omni.js` | UI: loading, checks, actions, channel settings, rendering, EW SDK connection |
 | `tools/omni/model.js` | Link store format, hashing, statuses, channel config, prompts, word diff (no DOM, no network) |
-| `tools/omni/parse.js` | Parses DA pages (blocks) and channel docs (schema, source page, used blocks) |
-| `tools/omni/da.js` | DA admin API backend (list, read, save, site config, skill names, prompt) |
+| `tools/omni/parse.js` | Parses EW pages (blocks) and channel docs (schema, source page, used blocks) |
+| `tools/omni/da.js` | EW admin API (admin.da.live) backend (list, read, save, site config, skill names, prompt) |
 | `tools/omni/mock.js` | Demo backend with simulated edits |
 | `test/omni.test.js` | Tests for model and parser |
 | `skills/omni-link/SKILL.md` | The link skill (same for every site) |

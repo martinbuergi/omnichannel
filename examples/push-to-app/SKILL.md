@@ -83,7 +83,7 @@ If the brand governance skill is not available, stop and ask the user to connect
 
 Check the data against the schema: required properties, types, enums and lengths.
 
-Then write the DA structured-content HTML in exactly this shape:
+Then write the EW structured-content HTML in exactly this shape:
 
 ```html
 <body><header></header><main><div>

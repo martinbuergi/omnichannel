@@ -2,7 +2,7 @@
   "name": "omnichannel",
   "version": "0.1.0",
   "private": true,
-  "description": "Prototype DA app to manage relationships between pages and the channel content generated from them",
+  "description": "Prototype Experience Workspace (EW) app to manage relationships between pages and the channel content generated from them",
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",

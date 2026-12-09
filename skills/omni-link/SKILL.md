@@ -34,7 +34,7 @@ Check the inputs first: paths start with `/` and end in `.html`, and `sourceBloc
 
 ## 1. Read the sheet
 
-`content_read` `/.da/omni/links.json`. It is a DA sheet:
+`content_read` `/.da/omni/links.json`. It is an EW sheet:
 
 ```json
 { "total": 1, "limit": 1, "offset": 0, "data": [ { "target": "…", … } ], ":type": "sheet" }
@@ -42,7 +42,7 @@ Check the inputs first: paths start with `/` and end in `.html`, and `sourceBloc
 
 - One row per link. Every value is a string.
 - If the file does not exist, start from `{"total": 0, "limit": 0, "offset": 0, "data": [], ":type": "sheet"}`.
-- Drop rows with an empty `target` (the DA sheet editor leaves one when all rows are deleted).
+- Drop rows with an empty `target` (the EW sheet editor leaves one when all rows are deleted).
 - Keep every other key (`:colWidths`, `:sheetname`) and every other row unchanged.
 
 For `list`, show the matching rows (`target`, `channel`, `sourceBlocks`, `syncedAt`, and *unlinked* / *local edits* when `true`) and stop.
