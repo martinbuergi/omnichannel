@@ -2,7 +2,7 @@
 
 Prototype of an [Experience Workspace](https://da.live) (EW, formerly DA) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
 
-Channel content is created by agent skills, e.g. in Coworker (`push-to-email`, `push-to-app`), which register their links through the `omni-link` skill. The app **starts** the skills (Create / update), **stores the link** between page and channel doc, and **watches** both sides for changes.
+Channel content is created by agent skills, e.g. in Coworker (`push-to-email`, `push-to-app`), which register their links through the `omni-link` skill. The app **starts** the skills (Create linked content), **stores the link** between page and channel doc, and **watches** both sides for changes.
 
 ```
  page /index.html ──(skill: push-to-email)──▶ /omnichannel/email/index.html
@@ -16,7 +16,7 @@ Channel content is created by agent skills, e.g. in Coworker (`push-to-email`, `
 | | URL | Shows |
 |---|---|---|
 | Full app | `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>` | All source pages and their channel docs |
-| Editor panel | Library → **Omnichannel** while editing a page | Only the channel docs of the open page |
+| Editor panel | Library → **Omnichannel** while editing a page | The linked channel content of the open page; on a channel doc, its source and status |
 | Demo (no site needed) | [full app](https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html?mock=1) · [panel view](https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html?mock=1&page=/) | Demo data in your browser; **Demo: simulate changes** shows every status |
 
 Replace `<org>/<site>` with your EW site, e.g. `#/acme/website`. The hash selects the site. Without it, the app assumes it runs as the editor panel and uses the page open in the editor.
@@ -52,10 +52,10 @@ Safe to run again: it only adds what is missing. The manual steps:
    | Who | Needs write on | For |
    |---|---|---|
    | Admins | `/.da/omni/channels.json` | Settings (the button is hidden otherwise) |
-   | Authors | `/.da/omni/links.json` | Link, Accept, Unlink, Forget, and the skills' link step |
+   | Authors | `/.da/omni/links.json` | Link, Keep current version, Unlink, Relink, Remove link, and the skills' link step |
    | Authors (via the agent) | the channel folders, e.g. `/omnichannel/**` | Skills saving channel docs |
 
-7. **Try it**: open a page, Library → **Omnichannel** → **Create / update…** → pick a channel, send the prompt in the agent chat, then **Check again**. The doc shows *In sync*.
+7. **Try it**: open a page, Library → **Omnichannel** → **+ Create linked content** → pick a channel, send the prompt in the agent chat, then **Check again** (in the full app). The content shows *Up to date*.
 
 ## How it works
 
@@ -65,51 +65,61 @@ Safe to run again: it only adds what is missing. The manual steps:
 
 Only the blocks a doc was generated from count: editing another block on the page (e.g. pricing) doesn't make the doc stale. A block counts as changed when its text, image or link targets change.
 
+### Layout
+
+The panel and the app follow the Experience Workspace multi-site (MSM) panel:
+
+- **Editor panel, on a page**: the page title with a **…** menu (View in Omnichannel app, Preview / Publish page + linked content, or linked content only), a sync pill (*Up to date* or *N need attention*, with the last sync), then **Linked channel content**: one card per channel doc, and **+ Create linked content**. **Page details** (collapsible) shows type, path, publish status and linked channels.
+- **Editor panel, on a channel doc** (reverse view): the doc title and channel, its status pill, what needs attention, and details with a link back to the **source page**. An unlinked doc says *This content doesn't receive updates from a source*; **Relink to source** is in the **…** menu.
+- **Card**: channel badge, doc title (opens it in the form editor), a **…** menu, and two status dots: sync (*Up to date*, *Updates available*, …) and publish (*Published*, *Previewed*, *Unpublished*; click to open the live or preview URL). In the full app the card also shows the path, the blocks used (changed in orange, missing struck through) and the last sync.
+- **Needs attention**: a box with the actions appears on the card only when something needs a decision. In-sync content has no buttons.
+- **Full app**: cards grouped by source page (each group has a **…** menu: Open page, Create linked content, Preview / Publish page + linked content).
+- Unlink, Relink and Replace with source ask for confirmation first. Success messages close on their own.
+
 ### Statuses and actions
 
-The main action for each status is highlighted.
-
-| Status | Meaning | Actions |
+| Status | Meaning | Actions in the attention box |
 |---|---|---|
-| In sync | Nothing changed since the last sync | Unlink |
-| Source changed | A block the doc was generated from changed on the page | **Re-sync**, Compare, Accept, Unlink |
-| Edited in channel | Someone edited the channel doc by hand | **Accept**, Re-sync, Unlink |
-| Both changed | The page changed and the doc was edited by hand | **Compare**, Re-sync, Accept, Unlink |
-| Local edits | Accepted earlier: the doc is kept as is, so it differs from what the skill would generate from the page | **Sync from source**, Unlink |
-| Linked by skill | A skill just wrote the link; the app takes the snapshot on this check | (automatic) |
-| Source missing | The page, or a block the doc uses, was deleted | Compare, Unlink, Forget |
-| Channel doc missing | The channel doc was deleted | Forget |
-| Unlinked | Detached on purpose; changes are no longer tracked | **Relink**, Forget |
-| Not linked yet | Channel doc found, no link stored | **Link** |
+| Up to date | Nothing changed since the last sync. *Edited* is shown next to it when the doc was edited by hand or kept on purpose; edits don't need a decision until the page changes | — (menu: Update from source / Replace with source) |
+| Updates available | A block the doc was built from changed on the page | **Accept updates**, Compare with source, Keep current version |
+| Conflicts | The page changed and the doc was edited by hand | **Merge**, Replace with source, Compare with source |
+| Linking | A skill just wrote the link; the app takes the snapshot on this check | Check again |
+| Source missing | The page, or a block the doc uses, was deleted | Compare with source, Unlink |
+| Content missing | The channel doc was deleted | **Create again**, Remove link |
+| Independent | Unlinked on purpose; it no longer receives updates | — (menu: Relink to source, Remove link) |
+| Not linked | Channel doc found, no link stored | **Link** |
+| Sync failed | The check failed | **Try again** |
 
-- **Re-sync** / **Sync from source**: sends a prompt for the channel's skill to the EW chat (or copies it to the clipboard when the chat isn't available, e.g. for an external agent), e.g. `Use the push-to-email skill to update the email channel from page /. It overwrites /omnichannel/email/index.html. Save without asking.` Send it, then press **Check again**. The skill re-registers the link, so the row returns to *In sync* (and *Local edits* is cleared).
-- **Accept**: keeps the channel doc as it is and takes the current page and doc as the new reference. No content is changed. The row then shows *Local edits* until the skill runs again.
-- **Compare**: shows a word diff of each changed block (page text at the last sync vs. now) and lists blocks that are gone.
-- **Unlink** / **Relink**: stop / resume tracking; the link record is kept. **Forget**: deletes the link record.
+- **Accept updates** / **Update from source**: sends a prompt for the channel's skill to the EW chat (or copies it to the clipboard when the chat isn't available, e.g. for an external agent), e.g. `Use the push-to-email skill to update the email channel from page /. It overwrites /omnichannel/email/index.html. Save without asking.` Send it, then press **Check again**. The skill re-registers the link, so the content returns to *Up to date*.
+- **Merge**: like Accept updates, but asks the skill to update the doc in place and keep the edits made in it where they don't conflict with the page changes.
+- **Replace with source**: rebuilds the doc from the page; edits made in the doc are replaced (asks first).
+- **Keep current version**: keeps the doc as it is and takes the current page and doc as the new reference. No content changes. It shows *Up to date · Edited* until the skill runs again.
+- **Compare with source**: shows a word diff of each changed block (page text at the last sync vs. now) and lists blocks that are gone.
+- **Unlink from source** / **Relink to source**: stop / resume updates; the link record is kept. **Remove link**: deletes the link record.
 
-### Toolbar
+### Toolbar (full app)
 
-- Status counters (e.g. `1 source changed`, `2 in sync`).
-- Filter: **All**, **Needs action** (source changed, both changed, edited in channel, missing, not linked, error), or one channel.
-- **Filter source pages** (full app only): shows pages whose path contains the text.
-- **Create / update…** (also Preview / Publish, see below), **Link all**, **Check again**.
+- Counters (e.g. `2 up to date`, `1 needs attention`).
+- Filter: **All**, **Needs attention** (updates available, conflicts, missing, not linked, linking, sync failed), or one channel.
+- **Filter source pages**: shows pages whose path contains the text.
+- **Link all** (when docs are not linked), **Check again**, **+ Create linked content**.
 
-## Create / update channel content
+## Create linked content
 
-A **Create / update…** dropdown sits on every source page group and in the toolbar. In the full app the toolbar dropdown uses the page typed in the field next to it (e.g. `/products`); in the editor panel it uses the open page.
+**+ Create linked content** (panel, toolbar, and each source page's **…** menu) opens a dialog: the source page (asked in the toolbar only) and the channels, each marked *Create linked content* or *Update linked content* when the page already has a doc for it. New channels are preselected.
 
-- Picking a channel sends a prompt for that channel's skill: *Create* if the page has no doc for the channel yet, *Update* (overwrite) if it does.
-- **Create / update all** sends one prompt that runs every channel's skill for the page, one after another, with one summary at the end.
+- One channel sends a prompt for that channel's skill: create, or update (overwrite) the existing doc.
+- Several channels send one prompt that runs each channel's skill for the page, one after another, with one summary at the end.
 
 The skills save without asking and register the link, so afterwards just press **Check again**.
 
 ### Preview and publish
 
-Once a page has channel docs, the same dropdown (then called **Create / update / publish…**) also has **Preview** and **Publish** options:
-- **page + all channel docs**, so the page and the content made from it go out together;
-- **all channel docs**, or one channel's doc.
+The **…** menus have **Preview** and **Publish**:
+- on a page (panel header or source page group): **page + linked content**, so the page and the content made from it go out together, or **linked content only**;
+- on a card: just that channel doc.
 
-It uses the AEM admin API with your login, so you need preview / publish rights on the site. Publish previews first, so the latest version goes live. Each page and channel doc then shows **Preview ↗** and **Live ↗** links (hover for the date) once it has been previewed or published.
+It uses the AEM admin API with your login, so you need preview / publish rights on the site. Publish previews first, so the latest version goes live. The publish dot then shows *Previewed* or *Published*; click it to open the preview or live URL (hover for the date).
 
 ### Channel settings
 
@@ -126,7 +136,7 @@ Press **Settings** in the full app to set up the channels. The button only shows
 
 Settings also shows **Find the app**: whether the Apps card, the editor panel and the form editor rule are in the site config. **Add to Apps and editor** adds the missing rows: `apps` and `library`, and an `editor.path` row (in the first sheet) for each channel folder that doesn't open in the form editor yet. Everything else in the config stays as it is. Saving the site config needs config rights; without them the app shows the error and a site admin can do it.
 
-Without the sheet, channels found in existing docs are offered with the skill `push-to-<channel>` and folder `/omnichannel/<channel>`. Re-sync uses the same skill.
+Without the sheet, channels found in existing docs are offered with the skill `push-to-<channel>` and folder `/omnichannel/<channel>`. Accept updates uses the same skill.
 
 ## Skills
 
@@ -141,7 +151,7 @@ Four kinds of agent skills work with the app. Templates are in [`skills/`](skill
 
 A channel skill never writes `links.json` itself. After saving it calls **omni-link** with `link`, passing `target`, `channel`, `schema`, `source` and `sourceBlocks`. omni-link upserts the row (matched by `target`) with empty `snapshot` and `targetHash`, and resets `localEdits`. So the store format lives in one place, and a new channel needs no link logic.
 
-On its next check the app sees the empty snapshot (*Linked by skill*), takes the snapshot from the current page and doc, and saves it, so the link starts as *In sync*. Caveat: the snapshot is taken when the app next opens, not when the skill ran, so an edit made in between is not detected.
+On its next check the app sees the empty snapshot (*Linking*), takes the snapshot from the current page and doc, and saves it, so the link starts as *Up to date*. Caveat: the snapshot is taken when the app next opens, not when the skill ran, so an edit made in between is not detected.
 
 omni-link can also be used directly in your agent, e.g. *"which channel docs are linked to /sell?"* or *"unlink /omnichannel/email/index.html"*.
 
@@ -166,7 +176,7 @@ Example from a demo site. One hero on `/`, two channel rules:
 | Email doc | `brand_voice.writing-style.email-output`: "The subject should always start with \"Email version: \"" | Email version: The all-in-one platform |
 | App doc | `brand_voice.writing-style.app-output`: "The title should always start with \"App version: \"" | App version: The all-in-one platform |
 
-Change a rule in Experience Context and press **Re-sync** in the app: the skill applies the new rule to the doc. The page itself is never changed.
+Change a rule in Experience Context and press **Update from source** (card **…** menu) in the app: the skill applies the new rule to the doc. The page itself is never changed.
 
 ## Getting started: add a channel
 
@@ -177,8 +187,8 @@ Example: an `sms` channel built from a page's hero.
 3. **Channel skill.** Copy [`skills/push-to-channel/SKILL.md`](skills/push-to-channel/SKILL.md) to `push-to-sms`, replace the `{placeholders}`, and write step 2 (which blocks, how each field is found). See *Building a channel skill* below.
 4. **omni-link.** Already there if the site was set up (*Set up a site*, step 3); otherwise add [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) once.
 5. **Install the skill.** Install `push-to-sms` in your agent, see *Where skills live*.
-6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **Create / update…** now offers the channel. Or skip steps 1, 3, 5 and 6: ask the agent to *"add an sms channel"*. omni-setup asks for an example page and its blocks, then creates the schema and the channel settings (folder `/omnichannel/sms`) and offers the skill as a download; you install it and refine its mapping.
-7. **Try it.** Open a page, Library → **Omnichannel** → **Create / update…** → *Create sms*. Send the prompt in the agent chat, then press **Check again**: the doc shows *In sync*. Edit the hero on the page and check again: it shows *Source changed*.
+6. **Channel settings.** In the full app press **Settings** → **Add channel**: `sms`, skill `push-to-sms`, folder e.g. `/channels/sms` → **Save**. **+ Create linked content** now offers the channel. Or skip steps 1, 3, 5 and 6: ask the agent to *"add an sms channel"*. omni-setup asks for an example page and its blocks, then creates the schema and the channel settings (folder `/omnichannel/sms`) and offers the skill as a download; you install it and refine its mapping.
+7. **Try it.** Open a page, Library → **Omnichannel** → **+ Create linked content** → *sms*. Send the prompt in the agent chat, then press **Check again** (in the full app): the content shows *Up to date*. Edit the hero on the page and check again: it shows *Updates available*.
 
 ## Building a channel skill
 
@@ -212,13 +222,13 @@ Worked examples from a demo site: [`push-to-app`](examples/push-to-app/SKILL.md)
 | source | Source page path, e.g. `/index.html` |
 | sourceBlocks | Blocks the doc was generated from, e.g. `hp-hero, hp-stats, hp-cta.banner` (for reading) |
 | unlinked | `true` when detached |
-| localEdits | `true` after Accept, until the skill runs again |
+| localEdits | `true` after Keep current version, until the skill runs again |
 | unlinkedAt, syncedAt, linkedAt | ISO timestamps |
 | schema | Structured Content schema of the doc, e.g. `channel-email` |
 | targetHash | Hash of the channel doc at the last sync |
 | snapshot | JSON: `[{ key, name, variant, hash, text }]` per source block at the last sync (change detection and diff) |
 
-An empty or unreadable `snapshot` makes the row *Linked by skill*, and the app takes a fresh snapshot. Saves read the latest file first and change only the affected rows, so two open tabs don't overwrite each other's links. The older `{ version, links: [...] }` JSON format is still read.
+An empty or unreadable `snapshot` makes the row *Linking*, and the app takes a fresh snapshot. Saves read the latest file first and change only the affected rows, so two open tabs don't overwrite each other's links. The older `{ version, links: [...] }` JSON format is still read.
 
 **Why hashes and not the modified date?** The modified date only says that *something* in the page changed. The per-block hashes tell whether a block this doc uses changed, and the stored text makes the diff possible.
 
@@ -271,6 +281,6 @@ Outside of EW (or with `?mock=1`) the app runs on demo data kept in localStorage
 - Block identity is "first block with that name (+ variant) on the page". Stable block IDs would make this robust.
 - A block counts as changed when any of its text, images or links change, even content the skill ignored.
 - The snapshot of a skill-registered link is taken when the app next opens (see *Skills*). The skill could write the hashes itself.
-- Accept is per doc. Per-field policies (`inherit` / `copy` / `channel`) and read-only copies until detached are not built.
+- Keep current version is per doc. Per-field policies (`inherit` / `copy` / `channel`) and read-only copies until detached are not built.
 - "Also preview/publish linked content?" when publishing the page.
 - Approval (proposals) before a re-synced doc replaces the current one.

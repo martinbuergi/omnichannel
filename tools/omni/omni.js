@@ -1,10 +1,10 @@
 import {
   STORE_PATH, STATES, readStore, findLink, createLink, upsertLink, removeLink, linkStatus,
-  acceptCurrent, setUnlinked, resyncPrompt, nextAction, needsAction, countStates, byUrgency, wordDiff,
+  acceptCurrent, setUnlinked, resyncPrompt, mergePrompt, needsAction, byUrgency, wordDiff,
   toPagePath, toDaPath, toSheet, baselinePending, blockKey,
   CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
   channelFolders, validateChannels, channelsSheet, defaultFolder, skillFor,
-  configStatus, addConfigEntries, appHostFrom, webPaths,
+  configStatus, addConfigEntries, appHostFrom, webPaths, configEntries,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -21,9 +21,10 @@ const state = {
   canConfigure: false, // user may write the channel config (shows Settings)
   skills: [], // skill names from the site config, for suggestions
   entries: null, // { apps, library }: Omnichannel already in the site config (null = unknown)
-  newPage: '',
   rows: [],
   focus: null, // DA path of the page open in the editor (panel mode)
+  focusTitle: null, // its title (first heading)
+  menu: null, // id of the open "…" menu
   filter: 'all',
   sourceFilter: '',
   open: new Set(),
@@ -49,10 +50,6 @@ function h(tag, attrs = {}, ...kids) {
 }
 
 const badge = (label, tone = 'neutral', title) => h('span', { class: `badge ${tone}`, title }, label);
-const stateBadge = (key) => {
-  const display = STATES[key] ?? { label: key, tone: 'neutral' };
-  return badge(display.label, display.tone);
-};
 
 const formatDate = (iso) => {
   const time = Date.parse(iso ?? '');
@@ -149,6 +146,9 @@ async function refresh(message, { baseline = true } = {}) {
   render();
   try {
     state.rows = (await loadRows()).sort(byUrgency);
+    if (state.focus && !state.rows.some((row) => row.target === state.focus)) {
+      state.focusTitle = pageTitle(await state.backend.read(state.focus).catch(() => null));
+    }
     const pending = baseline ? state.rows.filter((row) => row.state === 'pending') : [];
     if (pending.length) {
       // Links written by a skill: take the baseline now, so they start as In sync.
@@ -204,55 +204,66 @@ const ACTIONS = {
   },
   accept: (row) => updateStore(
     (store) => upsertLink(store, acceptCurrent(findLink(store, row.target) ?? row.link, row.current)),
-    { tone: 'positive', text: `Kept ${row.target} as it is. It shows as Local edits until the skill runs again.` },
+    { tone: 'positive', text: `Kept the current version of ${docName(row)}. It shows as up to date (edited) until the page changes again.` },
   ),
-  unlink: (row) => updateStore(
-    (store) => upsertLink(store, setUnlinked(findLink(store, row.target) ?? row.link, true)),
-    { tone: 'neutral', text: `${row.target} no longer follows ${toPagePath(row.source)}.` },
-  ),
-  relink: (row) => updateStore(
-    (store) => upsertLink(store, setUnlinked(findLink(store, row.target) ?? row.link, false)),
-    { tone: 'positive', text: `${row.target} follows ${toPagePath(row.source)} again.` },
-  ),
+  unlink: async (row) => {
+    const ok = await confirmDialog({
+      title: 'Unlink from source?',
+      text: `${docName(row)} stops receiving updates from ${toPagePath(row.source)}. Its content stays as it is. You can relink it later.`,
+      confirm: 'Unlink',
+      danger: true,
+    });
+    if (!ok) return null;
+    return updateStore(
+      (store) => upsertLink(store, setUnlinked(findLink(store, row.target) ?? row.link, true)),
+      { tone: 'positive', text: `Unlinked ${docName(row)}. It no longer receives updates from ${toPagePath(row.source)}.` },
+    );
+  },
+  relink: async (row) => {
+    const ok = await confirmDialog({
+      title: 'Relink to source?',
+      text: `${docName(row)} receives updates from ${toPagePath(row.source)} again. Changes on the page since the last sync show up as updates.`,
+      confirm: 'Relink',
+    });
+    if (!ok) return null;
+    return updateStore(
+      (store) => upsertLink(store, setUnlinked(findLink(store, row.target) ?? row.link, false)),
+      { tone: 'positive', text: `Relinked ${docName(row)} to ${toPagePath(row.source)}.` },
+    );
+  },
   forget: (row) => updateStore(
     (store) => removeLink(store, row.target),
-    { tone: 'neutral', text: `Removed the link for ${row.target}.` },
+    { tone: 'positive', text: `Removed the link for ${row.target}.` },
   ),
-  resync: async (row) => {
-    const where = await state.backend.prompt(resyncPrompt(row.link ?? row, state.channels));
-    state.message = {
-      tone: 'informative',
-      text: where === 'chat'
-        ? 'Re-sync request put in the chat. Send it, then press Check again.'
-        : `Re-sync request copied. Paste it into your agent (${channelSkill(state.channels, row.channel)}), then press Check again.`,
-    };
-    render();
-  },
-  // Create or update one channel doc for a page by asking the agent to run the channel's skill.
-  generate: async (page, name) => {
-    const all = name === '*';
-    const channels = all ? state.channels : state.channels.filter((c) => c.name === name);
-    if (!channels.length) return;
-    if (!page) {
-      state.message = { tone: 'notice', text: 'Enter the source page first, e.g. /products.' };
-      render();
-      return;
+  // Accept updates / Replace with source: the channel skill regenerates the content from the page.
+  resync: async (row, { confirmEdits = false } = {}) => {
+    if (confirmEdits) {
+      const ok = await confirmDialog({
+        title: 'Replace with source?',
+        text: `The agent rebuilds ${docName(row)} from ${toPagePath(row.source)}. Edits made in the channel content are replaced.`,
+        confirm: 'Replace',
+        danger: true,
+      });
+      if (!ok) return;
     }
+    await askAgent(resyncPrompt(row.link ?? row, state.channels), 'Update request', channelSkill(state.channels, row.channel));
+  },
+  // Merge: apply the page changes but keep the channel edits.
+  merge: (row) => askAgent(mergePrompt(row.link ?? row, state.channels), 'Merge request', channelSkill(state.channels, row.channel)),
+  recreate: (row) => ACTIONS.generate(row.source, [row.channel]),
+  // Create or update channel content for a page by asking the agent to run the channels' skills.
+  generate: async (page, names) => {
+    const channels = state.channels.filter((c) => names.includes(c.name));
+    if (!channels.length || !page) return;
     const targets = Object.fromEntries(state.rows
       .filter((row) => row.source === page)
       .map((row) => [row.channel, row.target]));
-    const where = await state.backend.prompt(all
-      ? allChannelsPrompt(channels, { page, targets })
-      : channelPrompt(channels[0], { page, target: targets[name] }));
-    const what = all ? 'Create / update all' : `${targets[name] ? 'Update' : 'Create'} ${name}`;
-    const skills = channels.map((c) => c.skill).join(', ');
-    state.message = {
-      tone: 'informative',
-      text: where === 'chat'
-        ? `${what} request put in the chat. Send it; the skills link the docs. Then press Check again.`
-        : `${what} request copied. Paste it into your agent (${skills}); the skills link the docs. Then press Check again.`,
-    };
-    render();
+    const one = channels.length === 1 ? channels[0] : null;
+    const prompt = one
+      ? channelPrompt(one, { page, target: targets[one.name] })
+      : allChannelsPrompt(channels, { page, targets });
+    const what = one ? `${targets[one.name] ? 'Update' : 'Create'} ${one.name}` : `Create / update ${channels.length} channels`;
+    await askAgent(prompt, `${what} request`, channels.map((c) => c.skill).join(', '), 'the skills link the content');
   },
   // Preview or publish a page and/or its channel docs (AEM admin API).
   web: async (kind, page, choice) => {
@@ -288,6 +299,19 @@ const ACTIONS = {
     );
   },
 };
+
+// Hand a prompt to the agent: into the chat when there is one, otherwise to the clipboard.
+async function askAgent(prompt, what, skills, after = '') {
+  const where = await state.backend.prompt(prompt);
+  const then = `${after ? `; ${after}` : ''}. Then press Check again.`;
+  state.message = {
+    tone: 'informative',
+    text: where === 'chat'
+      ? `${what} put in the chat. Send it${then}`
+      : `${what} copied. Paste it into your agent (${skills})${then}`,
+  };
+  render();
+}
 
 // ---------- settings (channel config) ----------
 const SETTINGS_FIELDS = ['name', 'skill', 'path', 'prompt'];
@@ -456,192 +480,475 @@ function settingsView() {
       h('button', { type: 'button', class: 'btn primary', onclick: SETTINGS.save, disabled: state.busy }, state.busy ? 'Saving…' : 'Save')));
 }
 
-const ACTION_LABELS = {
-  link: 'Link',
-  accept: 'Accept',
-  resync: 'Re-sync',
-  override: 'Sync from source',
-  compare: 'Compare',
-  unlink: 'Unlink',
-  relink: 'Relink',
-  forget: 'Forget',
-};
+// ---------- UI pieces (layout follows the Experience Workspace multi-site panel) ----------
+const docName = (row) => row.doc?.title || row.target.split('/').pop().replace(/\.html$/, '');
 
-function rowActions(row) {
-  const list = {
-    'not-linked': ['link'],
-    pending: ['forget'],
-    'in-sync': ['unlink'],
-    'local-edits': ['override', 'unlink'],
-    'source-changed': ['resync', 'compare', 'accept', 'unlink'],
-    'both-changed': ['compare', 'resync', 'accept', 'unlink'],
-    'target-edited': ['accept', 'resync', 'unlink'],
-    'source-missing': ['compare', 'unlink', 'forget'],
-    'target-missing': ['forget'],
-    unlinked: ['relink', 'forget'],
-    error: [],
-  }[row.state] ?? [];
-  const primary = nextAction(row.state);
-  return list.map((id) => h('button', {
-    type: 'button',
-    class: `btn small${id === primary ? ' primary' : ''}${id === 'compare' && state.open.has(row.target) ? ' active' : ''}`,
-    disabled: state.busy || (id === 'link' && !row.doc),
-    title: {
-      link: 'Start tracking this channel doc against its source page',
-      compare: 'Show what changed on the page since the last sync',
-      accept: 'Keep the channel doc as it is, without changing any content. It then shows as Local edits.',
-      relink: 'Track changes from the source page again',
-      resync: `Ask the agent to run ${channelSkill(state.channels, row.channel)} again`,
-      override: `Discard the local edits: ask the agent to regenerate the doc from the page with ${channelSkill(state.channels, row.channel)}`,
-      unlink: 'Stop tracking changes from the source page',
-      forget: 'Remove the link record',
-    }[id],
-    onclick: () => ACTIONS[id === 'override' ? 'resync' : id](row),
-  }, ACTION_LABELS[id]));
+function pageTitle(html) {
+  if (!html) return null;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return doc.querySelector('h1, h2')?.textContent.trim() || null;
 }
 
-// ---------- render ----------
+const appUrl = () => configEntries(state.backend.site ?? {}, appHostFrom(window.location.hostname)).apps.path;
+
+// Dot status, e.g. "● Up to date" or "● Published".
+const dot = (label, tone, { href, title } = {}) => h(href ? 'a' : 'span', {
+  class: `dot ${tone}`, href, title, target: href ? '_blank' : undefined, rel: href ? 'noopener' : undefined,
+}, label);
+
+const syncInfo = (row) => STATES[row.state] ?? { label: row.state, tone: 'neutral' };
+
+// Preview / live state from the AEM admin API; null while unknown.
+function publishInfo(path) {
+  const web = state.web.get(path);
+  if (!web) return null;
+  if (web.live) return { label: 'Published', tone: 'informative', href: web.live.url, title: `Published ${formatDate(web.live.at)}. Open the live page.` };
+  if (web.preview) return { label: 'Previewed', tone: 'preview', href: web.preview.url, title: `Previewed ${formatDate(web.preview.at)}. Open the preview.` };
+  return { label: 'Unpublished', tone: 'neutral' };
+}
+const publishDot = (path) => {
+  const info = publishInfo(path);
+  return info ? dot(info.label, info.tone, info) : null;
+};
+
+// Sync pill with an icon, e.g. "✓ Up to date".
+const PILL_ICON = {
+  positive: '✓', notice: '↻', negative: '!', informative: '…', neutral: '–',
+};
+const pill = (label, tone) => h('span', { class: `pill ${tone}` }, h('span', { 'aria-hidden': 'true' }, PILL_ICON[tone] ?? ''), label);
+
+// "…" menu. items: { label, run | href, danger, disabled } or '-' (separator).
+function menu(id, items, label = 'More actions') {
+  const list = items.filter(Boolean).filter((item, i, all) => item !== '-' || (i > 0 && i < all.length - 1 && all[i - 1] !== '-'));
+  if (!list.length) return null;
+  const open = state.menu === id;
+  const close = () => { state.menu = null; };
+  return h('div', { class: 'menu' },
+    h('button', {
+      type: 'button',
+      class: 'icon-btn',
+      title: label,
+      'aria-label': label,
+      'aria-haspopup': 'menu',
+      'aria-expanded': open ? 'true' : 'false',
+      onclick: (e) => {
+        e.stopPropagation();
+        state.menu = open ? null : id;
+        render();
+      },
+    }, '…'),
+    open ? h('ul', { class: 'menu-list', role: 'menu' }, list.map((item) => {
+      if (item === '-') return h('li', { class: 'sep', role: 'separator' });
+      const cls = item.danger ? 'danger' : undefined;
+      return h('li', { role: 'none' }, item.href
+        ? h('a', {
+          role: 'menuitem', class: cls, href: item.href, target: '_blank', rel: 'noopener', onclick: () => { close(); render(); },
+        }, item.label)
+        : h('button', {
+          type: 'button',
+          role: 'menuitem',
+          class: cls,
+          disabled: state.busy || item.disabled,
+          onclick: (e) => {
+            e.stopPropagation();
+            close();
+            render();
+            item.run();
+          },
+        }, item.label));
+    })) : null);
+}
+
+document.addEventListener('click', () => {
+  if (!state.menu) return;
+  state.menu = null;
+  render();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !state.menu) return;
+  state.menu = null;
+  render();
+});
+
+// ---------- dialogs ----------
+function showDialog(build) {
+  return new Promise((resolve) => {
+    const dialog = h('dialog', { class: 'dialog' });
+    const done = (value) => {
+      dialog.close();
+      dialog.remove();
+      resolve(value);
+    };
+    dialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      done(null);
+    });
+    dialog.append(...build(done));
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector('[autofocus]')?.focus();
+  });
+}
+
+const confirmDialog = ({
+  title, text, confirm, danger = false,
+}) => showDialog((done) => [
+  h('h2', {}, title),
+  h('p', {}, text),
+  h('div', { class: 'dialog-actions' },
+    h('button', { type: 'button', class: 'btn', onclick: () => done(false) }, 'Cancel'),
+    h('button', {
+      type: 'button', class: `btn ${danger ? 'danger' : 'primary'}`, autofocus: true, onclick: () => done(true),
+    }, confirm)),
+]);
+
+// "Create linked content": pick the channels (and the page, in the full app).
+async function createDialog(page) {
+  if (!state.channels.length) {
+    state.message = { tone: 'notice', text: state.canConfigure ? 'No channels yet. Add one in Settings first.' : 'No channels are set up on this site yet. Ask a site admin to add them (or run the omni-setup skill).' };
+    render();
+    return;
+  }
+  const existing = (path) => new Set(state.rows.filter((row) => row.source === path).map((row) => row.channel));
+  const picked = new Set(state.channels.filter((c) => !existing(page).has(c.name)).map((c) => c.name));
+  if (!picked.size) state.channels.forEach((c) => picked.add(c.name));
+  let pageValue = page ? toPagePath(page) : '';
+  const result = await showDialog((done) => {
+    const list = h('div', { class: 'channel-picks' });
+    const fill = () => {
+      const has = pageValue ? existing(toDaPath(pageValue)) : new Set();
+      list.replaceChildren(...state.channels.map((c) => h('label', { class: 'pick' },
+        h('input', {
+          type: 'checkbox',
+          checked: picked.has(c.name),
+          onchange: (e) => (e.target.checked ? picked.add(c.name) : picked.delete(c.name)),
+        }),
+        badge(c.name, 'channel'),
+        h('span', {}, has.has(c.name) ? 'Update linked content' : 'Create linked content'),
+        h('span', { class: 'muted small' }, c.skill))));
+    };
+    fill();
+    const error = h('p', { class: 'dialog-error', role: 'alert' });
+    return [
+      h('h2', {}, 'Create linked content'),
+      h('p', { class: 'muted' }, 'The agent builds the channel content from the page with each channel\'s skill and links it, so it receives updates from the page.'),
+      page ? h('p', {}, 'Source page ', h('strong', {}, toPagePath(page))) : h('label', { class: 'field' },
+        h('span', {}, 'Source page'),
+        h('input', {
+          type: 'text',
+          placeholder: 'e.g. /products',
+          value: pageValue,
+          autofocus: true,
+          oninput: (e) => {
+            pageValue = e.target.value.trim().replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0];
+            fill();
+          },
+        })),
+      h('fieldset', {}, h('legend', {}, 'Channels'), list),
+      error,
+      h('div', { class: 'dialog-actions' },
+        h('button', { type: 'button', class: 'btn', onclick: () => done(null) }, 'Cancel'),
+        h('button', {
+          type: 'button',
+          class: 'btn primary',
+          autofocus: !!page,
+          onclick: () => {
+            if (!pageValue) error.textContent = 'Enter the source page, e.g. /products.';
+            else if (!picked.size) error.textContent = 'Pick at least one channel.';
+            else done({ page: page ?? toDaPath(pageValue), names: [...picked] });
+          },
+        }, 'Create')),
+    ];
+  });
+  if (result) await ACTIONS.generate(result.page, result.names);
+}
+
+// ---------- needs-attention box ----------
+const btn = (label, run, kind = '') => h('button', {
+  type: 'button', class: `btn ${kind}`.trim(), disabled: state.busy, onclick: run,
+}, label);
+
+function attention(row) {
+  const compare = btn(state.open.has(row.target) ? 'Hide changes' : 'Compare with source', () => ACTIONS.compare(row), 'quiet');
+  const box = {
+    'source-changed': {
+      tone: 'informative',
+      title: 'Updates available',
+      text: 'The source page changed since the last sync. No conflicts with edits in this content.',
+      actions: [btn('Accept updates', () => ACTIONS.resync(row), 'primary'), compare, btn('Keep current version', () => ACTIONS.accept(row), 'quiet')],
+    },
+    'both-changed': {
+      tone: 'notice',
+      title: 'Conflicts detected',
+      text: 'The source page and this content both changed. Choose how to apply the updates.',
+      actions: [btn('Merge', () => ACTIONS.merge(row), 'primary'), btn('Replace with source', () => ACTIONS.resync(row, { confirmEdits: true })), compare],
+    },
+    'source-missing': {
+      tone: 'negative',
+      title: row.current?.sourceBlocks ? 'Source blocks missing' : 'Source page missing',
+      text: row.current?.sourceBlocks
+        ? `No longer on the source page: ${row.missing.join(', ')}.`
+        : `${toPagePath(row.source)} was deleted or moved.`,
+      actions: [row.current?.sourceBlocks ? compare : null, btn('Unlink', () => ACTIONS.unlink(row))],
+    },
+    'target-missing': {
+      tone: 'negative',
+      title: 'Content missing',
+      text: `${row.target} was deleted or moved.`,
+      actions: [btn('Create again', () => ACTIONS.recreate(row), 'primary'), btn('Remove link', () => ACTIONS.forget(row))],
+    },
+    'not-linked': {
+      tone: 'informative',
+      title: 'Not linked yet',
+      text: `Built from ${toPagePath(row.source ?? '')}, but changes aren't tracked yet.`,
+      actions: [btn('Link', () => ACTIONS.link(row), 'primary')],
+    },
+    pending: {
+      tone: 'informative',
+      title: 'Linking',
+      text: 'Linked by a skill. Tracking starts with the next check.',
+      actions: [btn('Check again', () => refresh(), 'primary'), btn('Remove link', () => ACTIONS.forget(row), 'quiet')],
+    },
+    error: {
+      tone: 'negative',
+      title: 'Couldn\'t check for updates',
+      text: row.error ?? 'Something went wrong. No changes were made.',
+      actions: [btn('Try again', () => refresh(), 'primary')],
+    },
+  }[row.state];
+  if (!box) return null;
+  return h('div', { class: `attention ${box.tone}`, role: 'status' },
+    h('strong', {}, box.title),
+    h('p', {}, box.text),
+    h('div', { class: 'attention-actions' }, box.actions));
+}
+
+// ---------- changes (Compare with source) ----------
 function diffView(before, after) {
   return h('p', { class: 'diff' }, wordDiff(before, after).map((part) => (part.type === 'same'
     ? part.text
     : h(part.type === 'add' ? 'ins' : 'del', {}, part.text))));
 }
 
-function detail(row) {
+function changes(row) {
   const parts = [];
-  if (row.changed.length) {
-    parts.push(h('h4', {}, 'Changed on the page since the last sync'));
-    row.changed.forEach((change) => parts.push(h('div', { class: 'change' }, h('code', {}, change.key), diffView(change.before, change.after))));
-  }
+  row.changed.forEach((change) => parts.push(h('div', { class: 'change' }, h('code', {}, change.key), diffView(change.before, change.after))));
   if (row.missing.length) {
     parts.push(h('h4', {}, 'No longer on the page'));
     parts.push(h('p', {}, row.missing.map((key) => h('code', {}, key))));
   }
-  if (row.state === 'both-changed') {
-    parts.push(h('p', { class: 'muted' }, 'The channel document was edited as well. Re-sync overwrites those edits; Accept keeps the doc as it is.'));
-  }
-  if (!parts.length) parts.push(h('p', { class: 'muted' }, 'No block changes.'));
-  return h('tr', { class: 'detail' }, h('td', { colspan: 6 }, parts));
+  if (!parts.length) parts.push(h('p', { class: 'muted' }, 'No changes on the source page since the last sync.'));
+  return h('div', { class: 'changes' }, h('h4', {}, 'Changed on the source page since the last sync'), parts);
 }
 
-// "Preview ↗ · Live ↗" links once a path has been previewed or published.
-function webLinks(path) {
-  const web = state.web.get(path);
-  if (!web?.preview && !web?.live) return null;
-  const link = (env, label) => (web[env] ? h('a', {
-    href: web[env].url, target: '_blank', rel: 'noopener', title: `${label} ${formatDate(web[env].at)}`,
-  }, label === 'Previewed' ? 'Preview ↗' : 'Live ↗') : null);
-  return h('span', { class: 'web-links small' }, link('preview', 'Previewed'), link('live', 'Published'));
+// ---------- menus ----------
+const webItems = (paths, scope) => (state.backend.status && paths.length ? [
+  { label: `Preview${scope}`, run: () => ACTIONS.web('preview', paths[0], 'all') },
+  { label: `Publish${scope}`, run: () => ACTIONS.web('publish', paths[0], 'all') },
+] : []);
+
+function contentMenuItems(row, { inPanel = false } = {}) {
+  const linked = row.link && !row.pending;
+  const edited = STATES[row.state]?.edited;
+  return [
+    row.doc ? { label: 'Open', href: state.backend.formUrl(row.target) } : null,
+    row.source && row.source !== state.focus ? { label: 'Open source page', href: state.backend.editUrl(row.source) } : null,
+    inPanel ? { label: 'View in Omnichannel app', href: appUrl() } : null,
+    '-',
+    ...(row.doc ? [
+      { label: 'Preview', run: () => ACTIONS.web('preview', row.source, row.target) },
+      { label: 'Publish', run: () => ACTIONS.web('publish', row.source, row.target) },
+    ] : []),
+    '-',
+    linked && row.state !== 'unlinked' && (row.changed.length || row.missing.length) ? { label: state.open.has(row.target) ? 'Hide changes' : 'Compare with source', run: () => ACTIONS.compare(row) } : null,
+    linked && ['in-sync', 'local-edits', 'target-edited'].includes(row.state) ? {
+      label: edited ? 'Replace with source' : 'Update from source',
+      run: () => ACTIONS.resync(row, { confirmEdits: edited }),
+    } : null,
+    '-',
+    linked && row.state !== 'unlinked' && row.state !== 'target-missing' ? { label: 'Unlink from source', danger: true, run: () => ACTIONS.unlink(row) } : null,
+    row.state === 'unlinked' ? { label: 'Relink to source', run: () => ACTIONS.relink(row) } : null,
+    row.link && ['unlinked', 'source-missing'].includes(row.state) ? { label: 'Remove link', danger: true, run: () => ACTIONS.forget(row) } : null,
+  ];
 }
 
-function channelRow(row) {
-  const { backend } = state;
+// ---------- linked content card ----------
+function card(row, { wide = false } = {}) {
+  const sync = syncInfo(row);
   const blocks = (row.link?.blocks ?? row.doc?.used ?? []).map((block) => block.key ?? blockKey(block));
   const changedKeys = new Set(row.changed.map((c) => c.key));
   const missingKeys = new Set(row.missing);
-  const out = [h('tr', { class: `row state-${row.state}` },
-    h('td', {}, badge(row.channel, 'channel')),
-    h('td', { class: 'doc' }, h('a', { href: backend.formUrl(row.target), target: '_blank', rel: 'noopener' }, row.target),
-      row.doc?.title ? h('div', { class: 'muted small' }, row.doc.title) : null,
-      webLinks(row.target)),
-    h('td', { class: 'blocks' }, blocks.map((key) => {
+  return h('article', { class: `card state-${row.state}` },
+    h('div', { class: 'card-head' },
+      badge(row.channel, 'channel'),
+      row.doc
+        ? h('a', {
+          class: 'card-name', href: state.backend.formUrl(row.target), target: '_blank', rel: 'noopener', title: row.target,
+        }, docName(row))
+        : h('span', { class: 'card-name', title: row.target }, docName(row)),
+      menu(`card:${row.target}`, contentMenuItems(row, { inPanel: !!state.focus }), `Actions for ${docName(row)}`)),
+    wide ? h('div', { class: 'muted small path' }, row.target) : null,
+    h('div', { class: 'dots' },
+      dot(sync.label, sync.tone, { title: [sync.edited ? 'Edited in the channel content.' : '', row.link?.syncedAt ? `Last synced ${formatDate(row.link.syncedAt)}` : ''].filter(Boolean).join(' ') || undefined }),
+      row.doc ? publishDot(row.target) : null,
+      sync.edited ? h('span', { class: 'muted small' }, 'Edited') : null,
+      wide && row.link?.syncedAt ? h('span', { class: 'muted small synced' }, `Last synced ${formatDate(row.link.syncedAt)}`) : null),
+    wide && blocks.length ? h('div', { class: 'blocks' }, blocks.map((key) => {
       let tone = '';
       if (changedKeys.has(key)) tone = 'changed';
       else if (missingKeys.has(key)) tone = 'missing';
       return h('code', { class: tone }, key);
-    })),
-    h('td', { class: 'status' }, stateBadge(row.state), row.error ? h('div', { class: 'muted small' }, row.error) : null),
-    h('td', { class: 'synced muted small' }, row.link ? formatDate(row.link.syncedAt) : '—'),
-    h('td', { class: 'actions' }, rowActions(row)))];
-  if (state.open.has(row.target)) out.push(detail(row));
-  return out;
+    })) : null,
+    attention(row),
+    state.open.has(row.target) ? changes(row) : null);
 }
 
+// ---------- page details ----------
+const detailsSection = (rows) => h('details', { class: 'page-details', open: true },
+  h('summary', {}, 'Page details'),
+  h('dl', {}, rows.filter(Boolean).flatMap(([key, value]) => [h('dt', {}, key), h('dd', {}, value)])));
+
+// ---------- editor panel ----------
+function overall(rows) {
+  if (!rows.length) return null;
+  const attentionRows = rows.filter((row) => needsAction(row.state));
+  if (!attentionRows.length) {
+    return rows.every((row) => row.state === 'unlinked') ? pill('Independent', 'neutral') : pill('Up to date', 'positive');
+  }
+  const worst = syncInfo(attentionRows[0]);
+  return pill(attentionRows.length === 1 ? worst.label : `${attentionRows.length} need attention`, worst.tone);
+}
+
+const lastSynced = (rows) => {
+  const times = rows.map((row) => Date.parse(row.link?.syncedAt ?? '')).filter((t) => !Number.isNaN(t));
+  return times.length ? h('span', { class: 'muted small' }, `Last synced ${formatDate(new Date(Math.max(...times)).toISOString())}`) : null;
+};
+
+function sourcePanel(rows) {
+  const page = state.focus;
+  const docPaths = rows.filter((row) => row.doc).map((row) => row.target);
+  return [
+    h('div', { class: 'identity' },
+      h('h2', { class: 'title' }, state.focusTitle || toPagePath(page)),
+      menu('page', [
+        { label: 'View in Omnichannel app', href: appUrl() },
+        '-',
+        ...webItems([page, ...docPaths], docPaths.length ? ' page + linked content' : ' page'),
+        ...(docPaths.length > 1 ? [
+          { label: 'Preview linked content only', run: () => ACTIONS.web('preview', page, 'docs') },
+          { label: 'Publish linked content only', run: () => ACTIONS.web('publish', page, 'docs') },
+        ] : []),
+      ], 'Page actions')),
+    rows.length
+      ? h('div', { class: 'sync-line' }, overall(rows), lastSynced(rows))
+      : h('p', { class: 'muted' }, 'No channel content is linked to this page yet.'),
+    h('section', { class: 'linked' },
+      h('h3', {}, 'Linked channel content'),
+      h('p', { class: 'muted small' }, 'Linked content is built from this page and receives its updates.'),
+      state.busy && !rows.length ? h('p', { class: 'muted small' }, 'Loading…') : null,
+      rows.map((row) => card(row)),
+      h('button', {
+        type: 'button', class: 'btn add', disabled: state.busy, onclick: () => createDialog(page),
+      }, h('span', { 'aria-hidden': 'true' }, '+ '), 'Create linked content')),
+    detailsSection([
+      ['Type', 'Source page'],
+      ['Path', toPagePath(page)],
+      state.backend.status ? ['Status', publishDot(page) ?? '…'] : null,
+      ['Linked', rows.length ? [...new Set(rows.map((row) => row.channel))].map((c) => badge(c, 'channel')) : 'None'],
+    ]),
+  ];
+}
+
+function contentPanel(row) {
+  const sync = syncInfo(row);
+  return [
+    h('div', { class: 'identity' },
+      h('h2', { class: 'title' }, docName(row), ' ', badge(row.channel, 'channel')),
+      menu('page', contentMenuItems(row, { inPanel: true }).filter((item) => item?.label !== 'Open'), 'Content actions')),
+    h('div', { class: 'sync-line' },
+      row.state === 'unlinked'
+        ? h('span', { class: 'muted' }, 'This content doesn\'t receive updates from a source.')
+        : pill(sync.label, sync.tone),
+      row.state === 'unlinked' ? null : lastSynced([row])),
+    attention(row),
+    state.open.has(row.target) ? changes(row) : null,
+    detailsSection([
+      ['Type', row.state === 'unlinked' ? 'Independent channel content' : 'Linked channel content'],
+      [row.state === 'unlinked' ? 'Unlinked from' : 'Source', row.source ? h('a', { href: state.backend.editUrl(row.source), target: '_blank', rel: 'noopener' }, toPagePath(row.source)) : '—'],
+      ['Channel', badge(row.channel, 'channel')],
+      ['Blocks', (row.link?.blocks ?? row.doc?.used ?? []).map((block) => h('code', {}, block.key ?? blockKey(block)))],
+      state.backend.status ? ['Status', publishDot(row.target) ?? '…'] : null,
+      sync.edited ? ['Edits', 'Edited in the channel content'] : null,
+      row.link?.syncedAt ? ['Last synced', formatDate(row.link.syncedAt)] : null,
+    ]),
+  ];
+}
+
+function panelView() {
+  const rows = state.rows.filter((row) => row.source === state.focus || row.target === state.focus);
+  const own = rows.find((row) => row.target === state.focus);
+  return h('div', { class: 'panel' }, own ? contentPanel(own) : sourcePanel(rows));
+}
+
+// ---------- full app ----------
 function visibleRows() {
   let rows = state.rows;
-  // Panel: only the page open in the editor (or the channel doc open in the editor).
-  if (state.focus) rows = rows.filter((row) => row.source === state.focus || row.target === state.focus);
-  const query = state.focus ? '' : state.sourceFilter.trim().toLowerCase();
+  const query = state.sourceFilter.trim().toLowerCase();
   if (query) rows = rows.filter((row) => [row.source ?? '', toPagePath(row.source ?? '')].some((v) => v.toLowerCase().includes(query)));
   if (state.filter === 'action') rows = rows.filter((row) => needsAction(row.state));
   else if (state.filter !== 'all') rows = rows.filter((row) => row.channel === state.filter);
   return rows;
 }
 
-// "Create / update…" dropdown: one option per configured channel for the given page,
-// plus Preview / Publish for the page and its channel docs (when the page is known).
-function generateSelect(page, { disabled = false } = {}) {
-  const known = typeof page === 'string' ? page : null;
-  const docs = known ? state.rows.filter((row) => row.doc && (row.source === known || row.target === known)) : [];
-  if (!state.channels.length && !docs.length) return null;
-  const existing = new Set(state.rows.filter((row) => known && row.source === known).map((row) => row.channel));
-  const isDoc = docs.some((row) => row.target === known);
-  const webGroup = (kind, label) => (docs.length ? h('optgroup', { label },
-    isDoc ? null : h('option', { value: `${kind}:all` }, `${label} page + ${docs.length === 1 ? 'channel doc' : `all ${docs.length} channel docs`}`),
-    docs.length > 1 ? h('option', { value: `${kind}:docs` }, `${label} all ${docs.length} channel docs`) : null,
-    docs.map((row) => h('option', { value: `${kind}:${row.target}` }, `${label} ${row.channel} doc`))) : null);
-  return h('select', {
-    class: 'generate',
-    'aria-label': 'Create, update, preview or publish channel content',
-    title: 'Ask the agent to run a channel skill, or preview / publish the page and its channel docs',
-    disabled: state.busy || disabled,
-    onchange: (e) => {
-      const { value } = e.target;
-      e.target.value = '';
-      const [, kind, choice] = value.match(/^(preview|publish):(.+)$/) ?? [];
-      if (kind) ACTIONS.web(kind, known, choice);
-      else ACTIONS.generate(typeof page === 'function' ? page() : page, value);
-    },
-  },
-  h('option', { value: '', selected: true }, docs.length ? 'Create / update / publish…' : 'Create / update…'),
-  state.channels.length ? h('optgroup', { label: 'Create / update' },
-    state.channels.length > 1 ? h('option', { value: '*' }, `Create / update all (${state.channels.length} channels)`) : null,
-    state.channels.map((c) => h('option', { value: c.name }, `${existing.has(c.name) ? 'Update' : 'Create'} ${c.name} (${c.skill})`))) : null,
-  webGroup('preview', 'Preview'),
-  webGroup('publish', 'Publish'));
-}
-
-function table(rows) {
+function groups(rows) {
   if (!rows.length) {
     if (state.busy) return h('p', { class: 'empty' }, 'Loading…');
-    if (state.rows.length && (state.sourceFilter.trim() || state.filter !== 'all')) return h('p', { class: 'empty' }, 'Nothing matches the filters.');
-    return h('p', { class: 'empty' }, state.focus
-      ? 'No channel content for this page yet. Use Create / update… to generate it.'
-      : 'No channel documents yet. Set up channels in Settings, then use Create / update… on a page.');
+    if (state.rows.length) return h('p', { class: 'empty' }, 'Nothing matches the filters.');
+    return h('p', { class: 'empty' }, 'No linked channel content yet. Set up channels in Settings, then use Create linked content.');
   }
-  const groups = new Map();
+  const bySource = new Map();
   rows.forEach((row) => {
     const key = row.source ?? '(unknown source)';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(row);
+    if (!bySource.has(key)) bySource.set(key, []);
+    bySource.get(key).push(row);
   });
-  const body = [...groups.entries()].flatMap(([source, list]) => [
-    h('tr', { class: 'group' }, h('th', { colspan: 6 },
-      'Source page ',
-      source.startsWith('/') ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : source,
-      h('span', { class: 'muted small' }, ` · ${list.length} channel doc${list.length === 1 ? '' : 's'}`),
-      source.startsWith('/') ? webLinks(source) : null,
-      source.startsWith('/') && !state.focus ? h('span', { class: 'group-actions' }, generateSelect(source)) : null)),
-    ...list.flatMap(channelRow),
-  ]);
-  return h('table', { class: 'links' },
-    h('thead', {}, h('tr', {}, ['Channel', 'Channel document', 'Source blocks', 'Status', 'Last synced', ''].map((label) => h('th', {}, label)))),
-    h('tbody', {}, body));
+  return h('div', { class: 'groups' }, [...bySource.entries()].map(([source, list]) => {
+    const known = source.startsWith('/');
+    const docPaths = list.filter((row) => row.doc).map((row) => row.target);
+    return h('section', { class: 'group' },
+      h('div', { class: 'group-head' },
+        h('div', { class: 'group-title' },
+          h('span', { class: 'muted small' }, 'Source page'),
+          known ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : h('span', {}, source),
+          known ? publishDot(source) : null,
+          h('span', { class: 'muted small' }, `${list.length} linked`)),
+        known ? menu(`group:${source}`, [
+          { label: 'Open page', href: state.backend.editUrl(source) },
+          { label: 'Create linked content', run: () => createDialog(source) },
+          '-',
+          ...webItems([source, ...docPaths], ' page + linked content'),
+        ], `Actions for ${toPagePath(source)}`) : null),
+      h('div', { class: 'cards' }, list.map((row) => card(row, { wide: true }))));
+  }));
 }
 
 function toolbar() {
-  const counts = countStates(state.rows);
-  const notLinked = counts['not-linked'] ?? 0;
-  const channels = [...new Set(state.rows.map((row) => row.channel))].sort();
+  const rows = state.rows;
+  const attentionCount = rows.filter((row) => needsAction(row.state)).length;
+  const upToDate = rows.filter((row) => ['in-sync', 'local-edits', 'target-edited'].includes(row.state)).length;
+  const independent = rows.filter((row) => row.state === 'unlinked').length;
+  const notLinked = rows.filter((row) => row.state === 'not-linked').length;
+  const channels = [...new Set(rows.map((row) => row.channel))].sort();
   return h('div', { class: 'toolbar' },
     h('div', { class: 'chips' },
-      Object.entries(counts).sort(([a], [b]) => (STATES[a]?.rank ?? 9) - (STATES[b]?.rank ?? 9))
-        .map(([key, count]) => badge(`${count} ${(STATES[key]?.label ?? key).toLowerCase()}`, STATES[key]?.tone))),
+      upToDate ? dot(`${upToDate} up to date`, 'positive') : null,
+      attentionCount ? dot(`${attentionCount} need${attentionCount === 1 ? 's' : ''} attention`, 'notice') : null,
+      independent ? dot(`${independent} independent`, 'neutral') : null),
     h('div', { class: 'controls' },
       h('select', { onchange: (e) => { state.filter = e.target.value; render(); }, 'aria-label': 'Filter' },
-        [['all', 'All'], ['action', 'Needs action'], ...channels.map((c) => [c, `Channel: ${c}`])]
+        [['all', 'All'], ['action', 'Needs attention'], ...channels.map((c) => [c, `Channel: ${c}`])]
           .map(([value, label]) => h('option', { value, selected: state.filter === value }, label))),
-      state.focus ? null : h('input', {
+      h('input', {
         type: 'search',
         class: 'source-filter',
         placeholder: 'Filter source pages',
@@ -656,20 +963,11 @@ function toolbar() {
           input.setSelectionRange(pos, pos);
         },
       }),
-      state.focus ? generateSelect(state.focus) : h('span', { class: 'new-page' },
-        h('input', {
-          type: 'text',
-          placeholder: 'Page, e.g. /products',
-          'aria-label': 'Source page',
-          value: state.newPage,
-          oninput: (e) => { state.newPage = e.target.value; },
-        }),
-        generateSelect(() => {
-          const value = state.newPage.trim().replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0];
-          return value ? toDaPath(value) : null;
-        })),
       notLinked ? h('button', { type: 'button', class: 'btn', disabled: state.busy, onclick: ACTIONS.linkAll }, `Link all (${notLinked})`) : null,
-      h('button', { type: 'button', class: 'btn primary', disabled: state.busy, onclick: () => refresh() }, state.busy ? 'Checking…' : 'Check again')));
+      h('button', { type: 'button', class: 'btn', disabled: state.busy, onclick: () => refresh() }, state.busy ? 'Checking…' : 'Check again'),
+      h('button', {
+        type: 'button', class: 'btn primary', disabled: state.busy, onclick: () => createDialog(null),
+      }, '+ Create linked content')));
 }
 
 function demoBar() {
@@ -689,19 +987,39 @@ function demoBar() {
     }, label))));
 }
 
+// Toast-like message; success messages go away on their own.
+function messageView() {
+  const { message } = state;
+  if (!message) return null;
+  if (message.tone === 'positive' && !message.timer) {
+    message.timer = setTimeout(() => {
+      if (state.message !== message) return;
+      state.message = null;
+      render();
+    }, 6000);
+  }
+  return h('div', { class: `message ${message.tone}`, role: 'status' },
+    message.tone === 'positive' ? h('span', { 'aria-hidden': 'true', class: 'message-icon' }, '✓') : null,
+    h('span', { class: 'message-text' }, message.text),
+    h('button', {
+      type: 'button', class: 'icon-btn', 'aria-label': 'Dismiss', title: 'Dismiss', onclick: () => { state.message = null; render(); },
+    }, '×'));
+}
+
 function render() {
-  const rows = visibleRows();
+  const panel = !!state.focus;
+  app.classList.toggle('in-panel', panel);
   app.replaceChildren(...[
-    h('header', { class: 'top' },
+    panel ? null : h('header', { class: 'top' },
       h('h1', {}, 'Omnichannel'),
-      state.backend && state.canConfigure && !state.focus && !state.settings ? h('button', {
+      state.backend && state.canConfigure && !state.settings ? h('button', {
         type: 'button', class: 'btn', disabled: state.busy, onclick: SETTINGS.open, title: 'Set up channels, skills and folders',
       }, 'Settings') : null),
-    state.backend && !state.settings ? toolbar() : null,
-    state.message ? h('p', { class: `message ${state.message.tone}`, role: 'status' }, state.message.text) : null,
+    state.backend && !state.settings && !panel ? toolbar() : null,
+    messageView(),
     state.backend ? entriesNotice() : null,
     state.settings ? settingsView() : null,
-    state.backend && !state.settings ? table(rows) : null,
+    state.backend && !state.settings ? (panel ? panelView() : groups(visibleRows())) : null,
     state.backend && !state.settings ? demoBar() : null,
   ].filter(Boolean));
 }

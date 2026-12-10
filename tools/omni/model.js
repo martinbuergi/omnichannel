@@ -136,19 +136,21 @@ export function removeLink(store, target) {
   return { ...store, links: store.links.filter((link) => link.target !== target) };
 }
 
+// Labels follow the Experience Workspace multi-site (MSM) terms. Edits in the channel doc alone
+// are customizations: the content stays "Up to date" until the page changes too.
 export const STATES = {
-  'in-sync': { label: 'In sync', tone: 'positive', rank: 6 },
-  'source-changed': { label: 'Source changed', tone: 'notice', rank: 2 },
-  'target-edited': { label: 'Edited in channel', tone: 'informative', rank: 4 },
-  'both-changed': { label: 'Both changed', tone: 'negative', rank: 1 },
+  'in-sync': { label: 'Up to date', tone: 'positive', rank: 6 },
+  'source-changed': { label: 'Updates available', tone: 'notice', rank: 2 },
+  'target-edited': { label: 'Up to date', tone: 'positive', rank: 5, edited: true },
+  'both-changed': { label: 'Conflicts', tone: 'notice', rank: 1 },
   'source-missing': { label: 'Source missing', tone: 'negative', rank: 0 },
-  'target-missing': { label: 'Channel doc missing', tone: 'negative', rank: 0 },
-  unlinked: { label: 'Unlinked', tone: 'neutral', rank: 7 },
-  'not-linked': { label: 'Not linked yet', tone: 'neutral', rank: 3 },
-  pending: { label: 'Linked by skill', tone: 'informative', rank: 3 },
-  'local-edits': { label: 'Local edits', tone: 'informative', rank: 5 },
+  'target-missing': { label: 'Content missing', tone: 'negative', rank: 0 },
+  unlinked: { label: 'Independent', tone: 'neutral', rank: 7 },
+  'not-linked': { label: 'Not linked', tone: 'neutral', rank: 3 },
+  pending: { label: 'Linking', tone: 'informative', rank: 3 },
+  'local-edits': { label: 'Up to date', tone: 'positive', rank: 5, edited: true },
   checking: { label: 'Checking…', tone: 'neutral', rank: 8 },
-  error: { label: 'Error', tone: 'negative', rank: 0 },
+  error: { label: 'Sync failed', tone: 'negative', rank: 0 },
 };
 
 // current: { sourceBlocks: [{ key, hash, text, found }] | null (page missing),
@@ -314,17 +316,28 @@ export function resyncPrompt(link, channels) {
   return channelPrompt(channel, { page: link.source, target: link.target });
 }
 
+// Conflicts: apply the page changes but keep the edits made in the channel doc.
+export function mergePrompt(link, channels) {
+  const channel = channels?.find((c) => c.name === link.channel)
+    ?? { name: link.channel, skill: skillFor(link.channel), path: '', prompt: '' };
+  const keep = `Keep the edits made in ${link.target} where they don't conflict with the page changes.`;
+  if (channel.prompt) return `${channelPrompt(channel, { page: link.source, target: link.target })} ${keep}`;
+  return `Use the ${channel.skill} skill to update the ${channel.name} channel from page ${toPagePath(link.source)}. Update ${link.target} in place: apply what changed on the page. ${keep} Save without asking.`;
+}
+
+// Main action of the "needs attention" box.
 export const nextAction = (state) => ({
   'source-changed': 'resync',
-  'both-changed': 'compare',
-  'target-edited': 'accept',
-  'local-edits': 'override',
+  'both-changed': 'merge',
+  'source-missing': 'compare',
+  'target-missing': 'recreate',
   'not-linked': 'link',
-  unlinked: 'relink',
+  pending: 'check',
+  error: 'check',
 }[state] ?? null);
 
-// States an author should look at ("Needs action" filter). Unlinked and Local edits are deliberate.
-const NEEDS_ACTION = new Set(['source-changed', 'both-changed', 'target-edited', 'source-missing', 'target-missing', 'not-linked', 'error']);
+// States an author should look at ("Needs attention" filter). Local edits and Independent are deliberate.
+const NEEDS_ACTION = new Set(['source-changed', 'both-changed', 'source-missing', 'target-missing', 'not-linked', 'error']);
 export const needsAction = (state) => NEEDS_ACTION.has(state);
 
 export function countStates(rows) {

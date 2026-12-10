@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMParser } from 'linkedom';
 import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
-  upsertLink, findLink, wordDiff, toSheet, readStore, needsAction, nextAction, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
+  upsertLink, findLink, wordDiff, toSheet, readStore, needsAction, nextAction, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, mergePrompt, baselinePending,
   validateChannels, channelsSheet, channelFolders, addConfigEntries, configStatus, appHostFrom, missingEditorPaths, webPaths,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
@@ -230,11 +230,21 @@ test('a snapshot that cannot be read is treated like a skill-registered link, no
   assert.equal(store.links[0].pending, true);
 });
 
-test('needs action: open problems only; local edits and unlinked are deliberate', () => {
-  ['source-changed', 'both-changed', 'target-edited', 'source-missing', 'target-missing', 'not-linked', 'error']
+test('needs attention: open problems only; local edits and independent content are deliberate', () => {
+  ['source-changed', 'both-changed', 'source-missing', 'target-missing', 'not-linked', 'error']
     .forEach((s) => assert.equal(needsAction(s), true, s));
-  ['in-sync', 'local-edits', 'unlinked', 'pending'].forEach((s) => assert.equal(needsAction(s), false, s));
-  assert.equal(nextAction('local-edits'), 'override');
+  ['in-sync', 'local-edits', 'target-edited', 'unlinked', 'pending'].forEach((s) => assert.equal(needsAction(s), false, s));
+  assert.equal(nextAction('both-changed'), 'merge');
+  assert.equal(nextAction('target-edited'), null);
+});
+
+test('merge prompt keeps the channel edits; a custom prompt gets the same instruction appended', () => {
+  const link = { channel: 'email', source: '/index.html', target: '/omnichannel/email/index.html' };
+  const merge = mergePrompt(link, [{ name: 'email', skill: 'push-to-email', prompt: '' }]);
+  assert.match(merge, /push-to-email/);
+  assert.match(merge, /Keep the edits made in \/omnichannel\/email\/index.html/);
+  assert.doesNotMatch(merge, /overwrites/);
+  assert.match(mergePrompt(link, [{ name: 'email', skill: 's', prompt: 'Run {skill} on {page}.' }]), /^Run s on \/\. Keep the edits/);
 });
 
 test('addConfigEntries adds only missing Apps and library rows and keeps the rest', () => {

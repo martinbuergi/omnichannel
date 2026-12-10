@@ -149,7 +149,7 @@ Otherwise do not try. The Omnichannel app adds them for the user: opening `https
 
 Report these with the exact fix; do not try to change them.
 
-- **Install the drafted skills** in the user's agent, so the app's **Create / update…** can run them. Hand each one over as a download (see *Download* below).
+- **Install the drafted skills** in the user's agent, so the app's **+ Create linked content** can run them. Hand each one over as a download (see *Download* below).
 - **omni-link** not installed: give the download link [`omni-link/SKILL.md`](https://raw.githubusercontent.com/martinbuergi/omnichannel/main/skills/omni-link/SKILL.md) (source: [GitHub](https://github.com/martinbuergi/omnichannel/blob/main/skills/omni-link/SKILL.md)).
 - **Apps card, editor panel and form editor**, only if step 7b could not add them: the **Finish setup** link `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>/setup` adds them when opened (needs config rights; the app then confirms *Added the Apps card, editor panel …*). Without config rights, a site admin can do it, or add the rows from step 7b by hand in `https://da.live/config#/<org>/<site>/`.
 - **Permissions**: if a write failed, the user needs write access there (authors: `/.da/omni/links.json` and the channel folders; admins: `/.da/omni/channels.json`).

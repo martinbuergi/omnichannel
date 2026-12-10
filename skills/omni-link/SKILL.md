@@ -68,7 +68,7 @@ Find the row whose `target` matches.
 | `targetHash` | `""` |
 | `snapshot` | `""` |
 
-Empty `snapshot` and `targetHash` mean *just linked by a skill*. The next time the Omnichannel app checks, it records the current page blocks and document and shows the link as **In sync**.
+Empty `snapshot` and `targetHash` mean *just linked by a skill*. The next time the Omnichannel app checks, it records the current page blocks and document and shows the link as **Up to date**.
 
 **`unlink`**: set `unlinked` to `true` and `unlinkedAt` to now. Leave the rest. If there is no row, report it and stop.
 
