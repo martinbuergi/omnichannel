@@ -117,7 +117,8 @@ async function loadRows() {
       let status = { state: 'not-linked', changed: [], missing: [] };
       if (link?.pending) {
         let pendingState = 'pending';
-        if (!doc) pendingState = 'target-missing';
+        if (link.unlinked) pendingState = 'unlinked';
+        else if (!doc) pendingState = 'target-missing';
         else if (!current.sourceBlocks) pendingState = 'source-missing';
         status = { state: pendingState, changed: [], missing: [] };
       } else if (link) status = linkStatus(link, current);
@@ -151,7 +152,7 @@ async function refresh(message, { baseline = true } = {}) {
       ? pageTitle(await state.backend.read(own.source).catch(() => null)) : null;
     const pending = baseline ? state.rows.filter((row) => row.state === 'pending') : [];
     if (pending.length) {
-      // Links written by a skill: take the baseline now, so they start as In sync.
+      // Links written by a skill: take the baseline now, so they start as Up to date.
       await updateStore((store) => pending.reduce((acc, row) => upsertLink(acc, baselinePending(
         findLink(acc, row.target) ?? row.link,
         { doc: row.doc, sourceBlocks: foundBlocks(row), targetHash: row.doc.hash },
@@ -262,7 +263,7 @@ const ACTIONS = {
     const prompt = one
       ? channelPrompt(one, { page, target: targets[one.name] })
       : allChannelsPrompt(channels, { page, targets });
-    const what = one ? `${targets[one.name] ? 'Update' : 'Create'} ${one.name}` : `Create / update ${channels.length} channels`;
+    const what = one ? `${targets[one.name] ? 'Update' : 'Create'} ${one.name}` : `Create linked content for ${channels.length} channels`;
     await askAgent(prompt, `${what} request`, channels.map((c) => c.skill).join(', '), 'the skills link the content');
   },
   // Preview or publish a page and/or its channel docs (AEM admin API).
@@ -457,7 +458,7 @@ function settingsView() {
     h('h2', {}, 'Channels'),
     h('p', { class: 'muted' },
       'Each channel has an agent skill that builds its document from a page, and a folder where the documents are saved. ',
-      'Create / update asks the skill to save new documents in that folder.'),
+      'Create linked content asks the skill to save new documents in that folder.'),
     h('table', { class: 'channels' },
       h('thead', {}, h('tr', {}, ['Channel', 'Skill', 'Folder', 'Prompt (optional)', ''].map((label) => h('th', {}, label)))),
       h('tbody', {}, state.settings.map((channel, i) => h('tr', {},
@@ -519,7 +520,9 @@ const pill = (label, tone) => h('span', { class: `pill ${tone}` }, h('span', { '
 
 // "…" menu. items: { label, run | href, danger, disabled } or '-' (separator).
 function menu(id, items, label = 'More actions') {
-  const list = items.filter(Boolean).filter((item, i, all) => item !== '-' || (i > 0 && i < all.length - 1 && all[i - 1] !== '-'));
+  const list = items.filter(Boolean).filter((item, i, all) => item !== '-' || all[i - 1] !== '-');
+  while (list[0] === '-') list.shift();
+  while (list.at(-1) === '-') list.pop();
   if (!list.length) return null;
   const open = state.menu === id;
   const close = () => { state.menu = null; };
@@ -573,10 +576,12 @@ document.addEventListener('keydown', (e) => {
 // ---------- dialogs ----------
 function showDialog(build) {
   return new Promise((resolve) => {
+    const opener = document.activeElement;
     const dialog = h('dialog', { class: 'dialog' });
     const done = (value) => {
       dialog.close();
       dialog.remove();
+      if (opener?.isConnected) opener.focus();
       resolve(value);
     };
     dialog.addEventListener('cancel', (e) => {
@@ -596,9 +601,9 @@ const confirmDialog = ({
   h('h2', {}, title),
   h('p', {}, text),
   h('div', { class: 'dialog-actions' },
-    h('button', { type: 'button', class: 'btn', onclick: () => done(false) }, 'Cancel'),
+    h('button', { type: 'button', class: 'btn', autofocus: danger, onclick: () => done(false) }, 'Cancel'),
     h('button', {
-      type: 'button', class: `btn ${danger ? 'danger' : 'primary'}`, autofocus: true, onclick: () => done(true),
+      type: 'button', class: `btn ${danger ? 'danger' : 'primary'}`, autofocus: !danger, onclick: () => done(true),
     }, confirm)),
 ]);
 
@@ -689,7 +694,9 @@ function attention(row) {
       text: row.current?.sourceBlocks
         ? `No longer on the source page: ${row.missing.join(', ')}.`
         : `${toPagePath(row.source)} was deleted or moved.`,
-      actions: [row.current?.sourceBlocks ? compare : null, btn('Unlink', () => ACTIONS.unlink(row))],
+      actions: row.current?.sourceBlocks
+        ? [btn('Replace with source', () => ACTIONS.resync(row, { confirmEdits: true }), 'primary'), compare, btn('Unlink', () => ACTIONS.unlink(row), 'quiet')]
+        : [btn('Unlink', () => ACTIONS.unlink(row)), btn('Remove link', () => ACTIONS.forget(row), 'quiet')],
     },
     'target-missing': {
       tone: 'negative',
@@ -699,7 +706,7 @@ function attention(row) {
     },
     'not-linked': {
       tone: 'informative',
-      title: 'Not linked yet',
+      title: 'Not linked',
       text: `Built from ${toPagePath(row.source ?? '')}, but changes aren't tracked yet.`,
       actions: [btn('Link', () => ACTIONS.link(row), 'primary')],
     },
@@ -748,7 +755,7 @@ const webItems = (paths, scope) => (state.backend.status && paths.length ? [
 ] : []);
 
 function contentMenuItems(row, { inPanel = false } = {}) {
-  const linked = row.link && !row.pending;
+  const linked = row.link && !row.link.pending;
   const edited = STATES[row.state]?.edited;
   return [
     row.doc ? { label: 'Open', href: state.backend.formUrl(row.target) } : null,

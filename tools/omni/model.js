@@ -336,7 +336,7 @@ export const nextAction = (state) => ({
   error: 'check',
 }[state] ?? null);
 
-// States an author should look at ("Needs attention" filter). Local edits and Independent are deliberate.
+// States an author should look at ("Needs attention" filter). Kept versions (edited) and Independent are deliberate.
 const NEEDS_ACTION = new Set(['source-changed', 'both-changed', 'source-missing', 'target-missing', 'not-linked', 'error']);
 export const needsAction = (state) => NEEDS_ACTION.has(state);
 

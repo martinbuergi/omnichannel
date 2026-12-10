@@ -18,7 +18,7 @@ The only skill that writes `/.da/omni/links.json`. Channel skills (`push-to-app`
 | Operation | Inputs | Does |
 | --- | --- | --- |
 | `link` | `target`, `channel`, `schema`, `source`, `sourceBlocks` | Adds or refreshes the row for `target` |
-| `unlink` | `target` | Stops tracking it, keeps the row (the app shows *Unlinked*; **Relink** there resumes) |
+| `unlink` | `target` | Stops tracking it, keeps the row (the app shows *Independent*; **Relink to source** there resumes) |
 | `remove` | `target` | Deletes the row |
 | `list` | `source` or `target` (optional) | Shows matching rows, does not write |
 

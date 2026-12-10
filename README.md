@@ -35,7 +35,7 @@ You need an agent that can read and write EW content (e.g. Coworker in EW, or an
 
 Safe to run again: it only adds what is missing. The manual steps:
 
-1. **Open the full app**: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`. It works right away; with no channel docs yet the table is empty.
+1. **Open the full app**: `https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`. It works right away; with no channel docs yet it shows none.
 2. **Add the app to Apps and the editor** (optional, recommended). Easiest: open the full app. If rows are missing it shows **Add to Apps and editor** at the top (also under **Settings**); one click adds them. Opening it with `#/<org>/<site>/setup` (the **Finish setup** link from the quick setup) adds them right away (needs config rights on the site; it only adds what is missing). Or by hand, in the site's EW config (`https://da.live/config#/<org>/<site>/`):
    - **Apps card**: add an `apps` sheet (if there is none) with the columns `title | description | image | path` and this row:
      `title: Omnichannel`, `description: See which channel content (email, app, …) was generated from which page, and what is out of date.`, `image: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni-card.svg`, `path: https://da.live/app/martinbuergi/omnichannel/tools/omni/omni#/<org>/<site>`.
@@ -84,7 +84,7 @@ The panel and the app follow the Experience Workspace multi-site (MSM) panel:
 | Updates available | A block the doc was built from changed on the page | **Accept updates**, Compare with source, Keep current version |
 | Conflicts | The page changed and the doc was edited by hand | **Merge**, Replace with source, Compare with source |
 | Linking | A skill just wrote the link; the app takes the snapshot on this check | Check again |
-| Source missing | The page, or a block the doc uses, was deleted | Compare with source, Unlink |
+| Source missing | The page, or a block the doc uses, was deleted | Block deleted: **Replace with source** (rebuild from the page as it is now), Compare with source, Unlink. Page deleted: Unlink, Remove link |
 | Content missing | The channel doc was deleted | **Create again**, Remove link |
 | Independent | Unlinked on purpose; it no longer receives updates | — (menu: Relink to source, Remove link) |
 | Not linked | Channel doc found, no link stored | **Link** |
@@ -264,7 +264,7 @@ Outside of EW (or with `?mock=1`) the app runs on demo data kept in localStorage
 
 | File | |
 |---|---|
-| `tools/omni/omni.html`, `omni.css` | Page shell and styles (wide table, stacked rows in the narrow panel) |
+| `tools/omni/omni.html`, `omni.css` | Page shell and styles (cards grouped by source page in the app, a single column in the narrow panel) |
 | `tools/omni/omni.js` | UI: loading, checks, actions, channel settings, rendering, EW SDK connection |
 | `tools/omni/model.js` | Link store format, hashing, statuses, channel config, prompts, word diff (no DOM, no network) |
 | `tools/omni/parse.js` | Parses EW pages (blocks) and channel docs (schema, source page, used blocks) |

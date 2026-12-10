@@ -144,6 +144,6 @@ Give a short summary: where it was saved (`https://da.live/form#/<org>/<site><fo
 
 Only ask when the skill cannot decide on its own: no `hp-hero` block, a failed check, or the brand governance skill is not available. Everything else runs without questions.
 
-## Re-sync
+## Update from source
 
-When the page changes, run this skill again. It reads the page fresh, applies governance again and overwrites the same document. The link step refreshes the link, so the Omnichannel app shows it as **In sync** again.
+When the page changes, run this skill again. It reads the page fresh, applies governance again and overwrites the same document. The link step refreshes the link, so the Omnichannel app shows it as **Up to date** again.
