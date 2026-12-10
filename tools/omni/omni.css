@@ -161,3 +161,8 @@ header.top { display: flex; justify-content: space-between; align-items: center;
 td.doc .web-links { display: flex; margin: 2px 0 0; }
 .web-links a { text-decoration: none; }
 .web-links a:hover { text-decoration: underline; }
+
+/* Channel doc thumbnail: its preview page at 25% (a 960×600 viewport in a 240×150 card) */
+td.doc .doc-thumb { display: block; width: 240px; height: 150px; margin: 6px 0 2px; overflow: hidden; border: 1px solid var(--gray-300); border-radius: 8px; background: #fff; }
+td.doc .doc-thumb:hover { border-color: var(--accent); }
+td.doc .doc-thumb iframe { width: 960px; height: 600px; border: 0; transform: scale(0.25); transform-origin: 0 0; pointer-events: none; }

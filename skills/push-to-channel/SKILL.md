@@ -43,7 +43,7 @@ Build one structured-content {channel} document from a page.
 | `{field}` | `{block}` | {how to find it: by what the content is, not where it sits} |
 
 - Copy text as written; do not rewrite, shorten or translate (governance does that in step 3).
-- Images: use the `img` `src` exactly as it appears.
+- Images: the image's public URL, as the published page serves it. Read `<site origin><page>.plain.html` (the page as previewed; `/` is `/index.plain.html`), take the same image's `src` (`./media_<hash>.<ext>?…`), drop the query and make it absolute: `<site origin>/media_<hash>.<ext>`. The `src` in the source (`https://content.da.live/…`) needs a sign-in, so previews and channels can't show it. If you can't read the published page, keep the source `src` and say so in the summary.
 - Links: make root-relative `href`s absolute with the site origin.
 - Remember the picked block names in page order (variants with a dot, e.g. `hp-cta.banner`). The link step needs them.
 

@@ -4,7 +4,7 @@ import {
   toPagePath, toDaPath, toSheet, baselinePending, blockKey,
   CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
   channelFolders, validateChannels, channelsSheet, defaultFolder, skillFor,
-  configStatus, addConfigEntries, appHostFrom, webPaths,
+  configStatus, addConfigEntries, appHostFrom, webPaths, docEditorUrl,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -21,6 +21,7 @@ const state = {
   canConfigure: false, // user may write the channel config (shows Settings)
   skills: [], // skill names from the site config, for suggestions
   entries: null, // { apps, library }: Omnichannel already in the site config (null = unknown)
+  siteConfig: null, // the DA site config, once read: which editor opens channel docs
   newPage: '',
   rows: [],
   focus: null, // DA path of the page open in the editor (panel mode)
@@ -320,8 +321,8 @@ const SETTINGS = {
       const folders = channelFolders(state.channels);
       const { config, added } = addConfigEntries(await state.backend.readConfig(), site, appHostFrom(window.location.hostname), folders);
       if (added.length) await state.backend.writeConfig(config);
-      state.entries = configStatus(await state.backend.readConfig(), site, folders);
-      const names = { apps: 'Apps card', library: 'editor panel', editor: 'form editor for channel docs' };
+      state.entries = configStatus(await loadSiteConfig(), site, folders);
+      const names = { apps: 'Apps card', library: 'editor panel', editor: 'editor rule for channel docs' };
       state.message = {
         tone: 'positive',
         text: added.length ? `Added the ${added.map((n) => names[n]).join(', ')} to the site config.` : 'Already in the site config.',
@@ -372,9 +373,20 @@ const SETTINGS = {
   },
 };
 
+// The site config tells which editor opens channel docs; without it (demo, no read rights) the
+// backend's form editor link is used.
+async function loadSiteConfig() {
+  state.siteConfig = await state.backend.readConfig?.().catch(() => null) ?? null;
+  return state.siteConfig;
+}
+
+const docUrl = (target) => (state.siteConfig && state.backend.site
+  ? docEditorUrl(state.siteConfig, state.backend.site, target)
+  : state.backend.formUrl(target));
+
 // Main-view prompt when the app is missing from the site config (agents usually can't write it).
 async function checkEntries() {
-  const config = await state.backend.readConfig?.().catch(() => null);
+  const config = await loadSiteConfig();
   if (!config) return;
   state.entries = configStatus(config, state.backend.site, channelFolders(state.channels));
   render();
@@ -403,7 +415,7 @@ function entriesView() {
     h('ul', { class: 'muted' },
       status(entries.apps, `Apps card on da.live/apps#/${site.org}/${site.repo}`),
       status(entries.library, 'Editor panel (Library → Omnichannel)'),
-      status(entries.editor, 'Channel docs open in the form editor (editor.path)')),
+      status(entries.editor, 'Channel docs open in the form editor or SC Studio (editor.path)')),
     done ? null : h('button', {
       type: 'button', class: 'btn', onclick: SETTINGS.addEntries, disabled: state.busy,
       title: 'Adds the missing rows (apps and library sheets, editor.path) to the site config. Needs config rights.',
@@ -534,16 +546,29 @@ function webLinks(path) {
   return h('span', { class: 'web-links small' }, link('preview', 'Previewed'), link('live', 'Published'));
 }
 
+// A small live render of the channel doc's preview page, once it has one, so authors see the email
+// or app screen and not only its path. Clicking it opens the doc in its editor.
+function docThumb(row) {
+  const url = state.web.get(row.target)?.preview?.url;
+  if (!url) return null;
+  return h('a', {
+    class: 'doc-thumb', href: docUrl(row.target), target: '_blank', rel: 'noopener', title: `Edit ${row.target}`,
+  }, h('iframe', {
+    src: url, loading: 'lazy', tabindex: '-1', 'aria-hidden': 'true', title: `Preview of ${row.target}`,
+    sandbox: 'allow-scripts allow-same-origin',
+  }));
+}
+
 function channelRow(row) {
-  const { backend } = state;
   const blocks = (row.link?.blocks ?? row.doc?.used ?? []).map((block) => block.key ?? blockKey(block));
   const changedKeys = new Set(row.changed.map((c) => c.key));
   const missingKeys = new Set(row.missing);
   const out = [h('tr', { class: `row state-${row.state}` },
     h('td', {}, badge(row.channel, 'channel')),
-    h('td', { class: 'doc' }, h('a', { href: backend.formUrl(row.target), target: '_blank', rel: 'noopener' }, row.target),
+    h('td', { class: 'doc' }, h('a', { href: docUrl(row.target), target: '_blank', rel: 'noopener' }, row.target),
       row.doc?.title ? h('div', { class: 'muted small' }, row.doc.title) : null,
-      webLinks(row.target)),
+      webLinks(row.target),
+      docThumb(row)),
     h('td', { class: 'blocks' }, blocks.map((key) => {
       let tone = '';
       if (changedKeys.has(key)) tone = 'changed';
@@ -756,7 +781,9 @@ async function boot() {
     }).catch(() => {});
   }
   await refresh(state.message);
-  if (!state.focus) await checkEntries();
+  if (state.focus) {
+    if (await loadSiteConfig()) render(); // panel: only for the channel doc links
+  } else await checkEntries();
   // #/<org>/<site>/setup (link from the omni-setup skill): add the missing site-config rows right away.
   const setup = window.location.hash.split('/')[3] === 'setup';
   const { entries } = state;

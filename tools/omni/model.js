@@ -395,23 +395,42 @@ export const configEntries = ({ org, repo }, host = APP_HOST) => {
 const hasEntry = (config, sheet) => (config?.[sheet]?.data ?? [])
   .some((row) => row.title === APP_TITLE || String(row.path ?? '').includes('/tools/omni/omni'));
 
-// `editor.path` rules open channel docs in the form editor. DA reads them (key/value rows) from the
-// first sheet of the site config; the longest matching prefix wins.
+// `editor.path` rules open channel docs in a structured content editor. DA reads them (key/value
+// rows) from the first sheet of the site config; the longest matching prefix wins.
+// Two editors open channel docs: the form editor, and SC Studio (AEMXSC/sc-studio: the form plus a
+// visual preview of each channel). A site that uses SC Studio has `sc-studio.form` in its data sheet.
 export const FORM_EDITOR = 'https://da.live/form#';
+export const SC_STUDIO_EDITOR = '/app/aemxsc/sc-studio/studio#';
+const DOC_EDITORS = ['/form#', '/sc-studio/studio#'];
 const firstSheet = (config) => config?.[':names']?.[0] ?? 'data';
 const editorRules = (config) => (config?.[firstSheet(config)]?.data ?? [])
   .filter((row) => row.key === 'editor.path' && row.value)
   .map((row) => String(row.value).split('='));
 
-// Channel folders whose docs do not open in the form editor yet.
+const usesScStudio = (config) => (config?.data?.data ?? []).some((row) => row.key === 'sc-studio.form');
+
+// The editor new rules point channel folders at: SC Studio on sites that use it, else the form editor.
+export const channelEditor = (config) => (usesScStudio(config) ? SC_STUDIO_EDITOR : FORM_EDITOR);
+
+// The rule that opens a DA path ("/org/site/omnichannel/email/index"), as [prefix, editor], or undefined.
+const ruleFor = (config, path) => editorRules(config)
+  .filter(([prefix]) => `${path}/`.startsWith(prefix))
+  .sort((a, b) => b[0].length - a[0].length)[0];
+
+// Channel folders whose docs do not open in a structured content editor yet.
 export function missingEditorPaths(config, { org, repo }, folders = [CHANNEL_ROOT]) {
-  const rules = editorRules(config);
   return folders.filter((folder) => {
-    const path = `/${org}/${repo}${folder}`;
-    const match = rules.filter(([prefix]) => `${path}/`.startsWith(prefix))
-      .sort((a, b) => b[0].length - a[0].length)[0];
-    return !match?.[1]?.includes('/form#');
+    const editor = ruleFor(config, `/${org}/${repo}${folder}`)?.[1] ?? '';
+    return !DOC_EDITORS.some((name) => editor.includes(name));
   });
+}
+
+// Where a channel doc opens: the editor its folder's rule names, else the one the site would get.
+// A relative editor ("/app/…") is on da.live, as EW resolves it.
+export function docEditorUrl(config, { org, repo }, target) {
+  const path = `/${org}/${repo}${target.replace(/\.html$/, '')}`;
+  const editor = ruleFor(config, path)?.[1] ?? channelEditor(config);
+  return `${editor.startsWith('/') ? `https://da.live${editor}` : editor}${path}`;
 }
 
 // Which of the entries are already in the DA site config (multi-sheet JSON).
@@ -436,7 +455,7 @@ export function addConfigEntries(config, site, host = APP_HOST, folders = [CHANN
   const missing = missingEditorPaths(out, site, folders);
   if (missing.length) {
     appendRows(out, firstSheet(out), missing.map((folder) => ({
-      key: 'editor.path', value: `/${site.org}/${site.repo}${folder}=${FORM_EDITOR}`,
+      key: 'editor.path', value: `/${site.org}/${site.repo}${folder}=${channelEditor(out)}`,
     })));
     added.push('editor');
   }

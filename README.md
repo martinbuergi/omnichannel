@@ -43,7 +43,7 @@ Safe to run again: it only adds what is missing. The manual steps:
    - **Editor panel**: add a row to the `library` sheet:
    `title: Omnichannel`, `path: https://main--omnichannel--martinbuergi.aem.live/tools/omni/omni.html`, `experience: inline`.
    Authors then find it under Library → **Omnichannel** while editing a page.
-   - **Form editor for channel docs**: in the **first** sheet of the config (usually `data` or `flags`; EW only reads `editor.path` there) add `key: editor.path`, `value: /<org>/<site>/omnichannel=https://da.live/form#`, plus one row per custom channel folder. Channel docs then open in the form editor from the file list.
+   - **Form editor for channel docs**: in the **first** sheet of the config (usually `data` or `flags`; EW only reads `editor.path` there) add `key: editor.path`, `value: /<org>/<site>/omnichannel=https://da.live/form#`, plus one row per custom channel folder. Channel docs then open in the form editor from the file list. A site that uses [SC Studio](https://github.com/AEMXSC/sc-studio) (it has `sc-studio.form` in its config's `data` sheet) gets `/app/aemxsc/sc-studio/studio#` instead, and a folder already routed to SC Studio counts as set up; see *Visual channel docs (SC Studio)*.
 3. **Add the omni-link skill**: install [`skills/omni-link/SKILL.md`](skills/omni-link/SKILL.md) in your agent (see *Where skills live*). It is the same for every site.
 4. **Add a channel skill** per channel, e.g. `push-to-email`, built from the template (see *Getting started: add a channel* and *Building a channel skill*), plus its Structured Content schema `channel-<name>`.
 5. **Configure the channels**: in the full app press **Settings**, add one row per channel (name, skill, folder, optional prompt) and **Save**. See *Channel settings*.
@@ -109,7 +109,16 @@ Once a page has channel docs, the same dropdown (then called **Create / update /
 - **page + all channel docs**, so the page and the content made from it go out together;
 - **all channel docs**, or one channel's doc.
 
-It uses the AEM admin API with your login, so you need preview / publish rights on the site. Publish previews first, so the latest version goes live. Each page and channel doc then shows **Preview ↗** and **Live ↗** links (hover for the date) once it has been previewed or published.
+It uses the AEM admin API with your login, so you need preview / publish rights on the site. Publish previews first, so the latest version goes live. Each page and channel doc then shows **Preview ↗** and **Live ↗** links (hover for the date) once it has been previewed or published, and each previewed channel doc shows a small live render of its preview page; clicking it opens the doc in its editor.
+
+### Visual channel docs (SC Studio)
+
+By default a channel doc opens in the form editor, and its preview page lists its fields as headings. To show each doc the way its channel does (an email as an email, an app screen as an app screen) and edit it next to that view:
+
+1. **Record pages.** In the site's code repo, ask your coding agent: *"Use https://github.com/AEMXSC/sc-studio (read its AGENTS.md, 'Make a site's records visual') to make the records in `/omnichannel` on `<org>/<site>` look like real content."* It adds a `da-form` block and one block per channel schema (`channel-email`, `channel-app`, …), so each doc's preview page, and the thumbnails in this app, show the channel.
+2. **SC Studio.** The same task routes the channel folders to SC Studio and adds each doc's page as its preview, with `sc-studio.form` = `live`. Channel docs then open in SC Editor: the form beside that preview, plus versions and metadata.
+
+This app accepts either editor. Its doc links open whichever editor the folder's `editor.path` rule names.
 
 ### Channel settings
 
