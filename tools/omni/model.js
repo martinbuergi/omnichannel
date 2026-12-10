@@ -403,6 +403,15 @@ export const FORM_EDITOR = 'https://da.live/form#';
 export const SC_STUDIO_EDITOR = '/app/aemxsc/sc-studio/studio#';
 const DOC_EDITORS = ['/form#', '/sc-studio/studio#'];
 const firstSheet = (config) => config?.[':names']?.[0] ?? 'data';
+// EW reads editor.path only from the first sheet, so before adding rules make sure it is a key/value
+// sheet: a config that starts with a named sheet (channels, apps, library) gets `data` moved first.
+const NAMED_SHEETS = ['channels', 'previews', 'apps', 'library'];
+const keySheetFirst = (config) => {
+  const names = config[':names'] ?? [];
+  if (!NAMED_SHEETS.includes(names[0])) return;
+  if (!config.data) config.data = { total: 0, limit: 0, offset: 0, data: [] };
+  config[':names'] = ['data', ...names.filter((n) => n !== 'data')];
+};
 const editorRules = (config) => (config?.[firstSheet(config)]?.data ?? [])
   .filter((row) => row.key === 'editor.path' && row.value)
   .map((row) => String(row.value).split('='));
@@ -454,6 +463,7 @@ export function addConfigEntries(config, site, host = APP_HOST, folders = [CHANN
   const added = [];
   const missing = missingEditorPaths(out, site, folders);
   if (missing.length) {
+    keySheetFirst(out);
     appendRows(out, firstSheet(out), missing.map((folder) => ({
       key: 'editor.path', value: `/${site.org}/${site.repo}${folder}=${channelEditor(out)}`,
     })));
@@ -494,6 +504,7 @@ export function useScStudio(config, site, channels = []) {
     appendRows(out, 'data', [{ key: 'sc-studio.form', value: 'live' }]);
     changed.push('form');
   }
+  keySheetFirst(out);
   const folders = channelFolders(channels);
   const prefixes = new Set(folders.map((folder) => `/${site.org}/${site.repo}${folder}`));
   const sheet = firstSheet(out);

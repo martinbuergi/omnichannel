@@ -362,3 +362,23 @@ test('useScStudio moves a site from the form editor to SC Studio, with a preview
   assert.deepEqual(fresh[':names'], ['data', 'channels']);
   assert.equal(fresh.data.data[1].value, `/acme/web/omnichannel=${SC_STUDIO_EDITOR}`);
 });
+
+test('editor rules go to a key/value first sheet, as EW reads only the first sheet', () => {
+  const site = { org: 'acme', repo: 'web' };
+  const channels = [{ name: 'email', path: '/omnichannel/email' }];
+  // as SC Studio's setup script wrote it: channels first, then data
+  const config = {
+    ':names': ['channels', 'data'],
+    ':type': 'multi-sheet',
+    channels: { total: 1, limit: 1, offset: 0, data: [{ schema: 'channel-email', label: 'Email', url: 'https://x{path}', device: 'desktop' }] },
+    data: { total: 1, limit: 1, offset: 0, data: [{ key: 'sc-studio.form', value: 'live' }] },
+  };
+  assert.equal(scStudioReady(config, site, channels), false, 'a rule in a non-first sheet does not count');
+  const { config: out, changed } = useScStudio(config, site, channels);
+  assert.deepEqual(changed, ['editor']);
+  assert.deepEqual(out[':names'], ['data', 'channels']);
+  assert.equal(out.data.data.at(-1).value, `/acme/web/omnichannel=${SC_STUDIO_EDITOR}`);
+  assert.deepEqual(out.channels, config.channels);
+  assert.equal(scStudioReady(out, site, channels), true);
+  assert.deepEqual(addConfigEntries(config, site).config[':names'].slice(0, 2), ['data', 'channels']);
+});
