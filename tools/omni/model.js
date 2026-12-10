@@ -468,6 +468,58 @@ export function addConfigEntries(config, site, host = APP_HOST, folders = [CHANN
   return { config: out, added };
 }
 
+// SC Studio opens a channel doc beside its preview page, from the site config's `channels` sheet
+// (schema | label | url | device; SC Studio fills {site} {org} {tld} {path}).
+const DOC_PAGE_URL = 'https://main--{site}--{org}.aem.{tld}{path}';
+const deviceFor = (name) => (/app|mobile|sms|push|wallet/i.test(name) ? 'phone' : 'desktop');
+const channelSchema = (name) => `channel-${name}`;
+
+// True when channel docs open in SC Studio and every channel has a preview row.
+export function scStudioReady(config, site, channels = []) {
+  if (!usesScStudio(config) || !site) return false;
+  const folders = channelFolders(channels);
+  const inStudio = folders.every((folder) => (ruleFor(config, `/${site.org}/${site.repo}${folder}`)?.[1] ?? '')
+    .includes('/sc-studio/studio#'));
+  const rows = new Set((config?.channels?.data ?? []).map((row) => row.schema));
+  return inStudio && channels.every((c) => rows.has(channelSchema(c.name)));
+}
+
+// Opens channel docs in SC Studio: sets `sc-studio.form`, points this site's form editor rules for
+// channel folders at SC Studio, adds any missing rule, and adds a `channels` row per channel whose
+// preview is the doc's own page. Every other sheet, row and key stays as it is.
+export function useScStudio(config, site, channels = []) {
+  const out = structuredClone(config ?? {});
+  const changed = [];
+  if (!usesScStudio(out)) {
+    appendRows(out, 'data', [{ key: 'sc-studio.form', value: 'live' }]);
+    changed.push('form');
+  }
+  const folders = channelFolders(channels);
+  const prefixes = new Set(folders.map((folder) => `/${site.org}/${site.repo}${folder}`));
+  const sheet = firstSheet(out);
+  (out[sheet]?.data ?? []).forEach((row, i) => {
+    const [prefix, editor] = String(row.value ?? '').split('=');
+    if (row.key !== 'editor.path' || !prefixes.has(prefix) || !editor?.includes('/form#')) return;
+    out[sheet].data[i] = { ...row, value: `${prefix}=${SC_STUDIO_EDITOR}` };
+    if (!changed.includes('editor')) changed.push('editor');
+  });
+  const missing = missingEditorPaths(out, site, folders);
+  if (missing.length) {
+    appendRows(out, sheet, missing.map((folder) => ({ key: 'editor.path', value: `/${site.org}/${site.repo}${folder}=${SC_STUDIO_EDITOR}` })));
+    if (!changed.includes('editor')) changed.push('editor');
+  }
+  const have = new Set((out.channels?.data ?? []).map((row) => row.schema));
+  const rows = channels.filter((c) => c.name && !have.has(channelSchema(c.name))).map((c) => ({
+    schema: channelSchema(c.name), label: `${c.name} · channel doc`, url: DOC_PAGE_URL, device: deviceFor(c.name),
+  }));
+  if (rows.length) {
+    appendRows(out, 'channels', rows);
+    changed.push('previews');
+  }
+  if (changed.length && !out[':type']) out[':type'] = 'multi-sheet';
+  return { config: out, changed };
+}
+
 // ---------- preview / publish ----------
 // Paths for a page's Preview / Publish option: 'all' = the page and its channel docs,
 // 'docs' = only the channel docs, otherwise the one channel doc path. Docs that don't exist are left out.

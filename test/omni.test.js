@@ -5,7 +5,7 @@ import {
   toDaPath, toPagePath, createLink, linkStatus, acceptCurrent, setUnlinked, emptyStore,
   upsertLink, findLink, wordDiff, toSheet, readStore, needsAction, nextAction, readChannels, channelPrompt, allChannelsPrompt, resyncPrompt, baselinePending,
   validateChannels, channelsSheet, channelFolders, addConfigEntries, configStatus, appHostFrom, missingEditorPaths, webPaths,
-  docEditorUrl, SC_STUDIO_EDITOR,
+  docEditorUrl, SC_STUDIO_EDITOR, useScStudio, scStudioReady,
 } from '../tools/omni/model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from '../tools/omni/parse.js';
 import { pageHtml, emailHtml, appHtml } from '../tools/omni/mock.js';
@@ -324,4 +324,41 @@ test('docEditorUrl opens a channel doc in the editor its folder rule names', () 
   assert.equal(docEditorUrl(rules({ key: 'sc-studio.form', value: 'live' }), site, doc),
     'https://da.live/app/aemxsc/sc-studio/studio#/acme/web/omnichannel/email/index');
   assert.equal(docEditorUrl(rules(), site, doc), 'https://da.live/form#/acme/web/omnichannel/email/index');
+});
+
+test('useScStudio moves a site from the form editor to SC Studio, with a preview row per channel', () => {
+  const site = { org: 'acme', repo: 'web' };
+  const channels = [{ name: 'email', path: '/omnichannel/email' }, { name: 'app', path: '/omnichannel/app' }];
+  const config = {
+    ':names': ['data', 'apps'],
+    ':type': 'multi-sheet',
+    data: { total: 2, limit: 2, offset: 0, data: [
+      { key: 'editor.path', value: '/acme/web/omnichannel=https://da.live/form#' },
+      { key: 'editor.path', value: '/acme/web/offers=https://da.live/form#' },
+    ] },
+    apps: { total: 1, limit: 1, offset: 0, data: [{ title: 'Omnichannel' }] },
+  };
+  assert.equal(scStudioReady(config, site, channels), false);
+  const { config: out, changed } = useScStudio(config, site, channels);
+  assert.deepEqual(changed, ['form', 'editor', 'previews']);
+  assert.deepEqual(out.data.data.map((r) => `${r.key}=${r.value}`), [
+    `editor.path=/acme/web/omnichannel=${SC_STUDIO_EDITOR}`,
+    'editor.path=/acme/web/offers=https://da.live/form#', // not a channel folder: kept
+    'sc-studio.form=live',
+  ]);
+  assert.deepEqual(out.channels.data, [
+    { schema: 'channel-email', label: 'email · channel doc', url: 'https://main--{site}--{org}.aem.{tld}{path}', device: 'desktop' },
+    { schema: 'channel-app', label: 'app · channel doc', url: 'https://main--{site}--{org}.aem.{tld}{path}', device: 'phone' },
+  ]);
+  assert.deepEqual(out.apps, config.apps);
+  assert.equal(config.data.data[0].value, '/acme/web/omnichannel=https://da.live/form#', 'input untouched');
+  assert.equal(scStudioReady(out, site, channels), true);
+  assert.deepEqual(useScStudio(out, site, channels).changed, [], 'running it again changes nothing');
+  // a new channel only adds its preview row
+  const more = useScStudio(out, site, [...channels, { name: 'sms', path: '/omnichannel/sms' }]);
+  assert.deepEqual(more.changed, ['previews']);
+  // an empty config gets every piece
+  const fresh = useScStudio({}, site, channels).config;
+  assert.deepEqual(fresh[':names'], ['data', 'channels']);
+  assert.equal(fresh.data.data[1].value, `/acme/web/omnichannel=${SC_STUDIO_EDITOR}`);
 });

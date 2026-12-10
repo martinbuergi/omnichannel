@@ -4,7 +4,7 @@ import {
   toPagePath, toDaPath, toSheet, baselinePending, blockKey,
   CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
   channelFolders, validateChannels, channelsSheet, defaultFolder, skillFor,
-  configStatus, addConfigEntries, appHostFrom, webPaths, docEditorUrl,
+  configStatus, addConfigEntries, appHostFrom, webPaths, docEditorUrl, useScStudio, scStudioReady,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -333,6 +333,24 @@ const SETTINGS = {
     state.busy = false;
     render();
   },
+  // Channel docs open in SC Studio, beside their preview page (see the README, Visual channel docs).
+  useScStudio: async () => {
+    state.busy = true;
+    render();
+    try {
+      const { config, changed } = useScStudio(await state.backend.readConfig(), state.backend.site, state.channels);
+      if (changed.length) await state.backend.writeConfig(config);
+      await loadSiteConfig();
+      state.message = {
+        tone: 'positive',
+        text: changed.length ? 'Channel docs now open in SC Studio, beside their preview page.' : 'Channel docs already open in SC Studio.',
+      };
+    } catch (error) {
+      state.message = { tone: 'negative', text: `Could not change the site config: ${error.message}` };
+    }
+    state.busy = false;
+    render();
+  },
   close: () => {
     state.settings = null;
     state.message = null;
@@ -419,7 +437,22 @@ function entriesView() {
     done ? null : h('button', {
       type: 'button', class: 'btn', onclick: SETTINGS.addEntries, disabled: state.busy,
       title: 'Adds the missing rows (apps and library sheets, editor.path) to the site config. Needs config rights.',
-    }, 'Add to Apps and editor'));
+    }, 'Add to Apps and editor'),
+    studioView(site));
+}
+
+function studioView(site) {
+  if (scStudioReady(state.siteConfig, site, state.channels)) {
+    return h('p', { class: 'muted' }, '✓ Channel docs open in SC Studio, beside their preview page');
+  }
+  return h('div', {},
+    h('h2', {}, 'Edit channel docs visually'),
+    h('p', { class: 'muted' }, 'Opens channel docs in SC Studio: the form beside the doc\'s preview page. '
+      + 'The page shows the channel (an email, an app screen) once the site has a block per channel schema; see the README.'),
+    h('button', {
+      type: 'button', class: 'btn', onclick: SETTINGS.useScStudio, disabled: state.busy,
+      title: 'Sets sc-studio.form, points the channel folders\' editor.path at SC Studio and adds a channels row per channel. Needs config rights.',
+    }, 'Open channel docs in SC Studio'));
 }
 
 function settingsView() {

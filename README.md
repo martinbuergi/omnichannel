@@ -115,10 +115,10 @@ It uses the AEM admin API with your login, so you need preview / publish rights 
 
 By default a channel doc opens in the form editor, and its preview page lists its fields as headings. To show each doc the way its channel does (an email as an email, an app screen as an app screen) and edit it next to that view:
 
-1. **Record pages.** In the site's code repo, ask your coding agent: *"Use https://github.com/AEMXSC/sc-studio (read its AGENTS.md, 'Make a site's records visual') to make the records in `/omnichannel` on `<org>/<site>` look like real content."* It adds a `da-form` block and one block per channel schema (`channel-email`, `channel-app`, …), so each doc's preview page, and the thumbnails in this app, show the channel.
-2. **SC Studio.** The same task routes the channel folders to SC Studio and adds each doc's page as its preview, with `sc-studio.form` = `live`. Channel docs then open in SC Editor: the form beside that preview, plus versions and metadata.
+1. **Record pages (site code).** The site needs a `da-form` block and one block per channel schema (`channel-email`, `channel-app`, …), so each doc's preview page, and the thumbnails in this app, show the channel. For the zendesk demo, copy `blocks/da-form`, `blocks/channel-email` and `blocks/channel-app` from [AEMXSC/omni-zendesk](https://github.com/AEMXSC/omni-zendesk). For other channels or sites, ask your coding agent in the site's code repo: *"Use https://github.com/AEMXSC/sc-studio (read its AGENTS.md, 'Make a site's records visual') to make the records in `/omnichannel` on `<org>/<site>` look like real content."*
+2. **SC Studio (site config).** In the full app press **Settings → Open channel docs in SC Studio** (needs config rights). It sets `sc-studio.form` = `live`, points the `/omnichannel` `editor.path` rule at SC Studio, and adds a `channels` row per channel whose preview is the doc's own page. Press it again after adding a channel. Channel docs then open in SC Editor: the form beside that preview, plus versions and metadata.
 
-This app accepts either editor. Its doc links open whichever editor the folder's `editor.path` rule names.
+Use the button rather than SC Studio's `setup-site.mjs` here: that script adds its rules to the org config, and EW reads this app's site config rule first. This app accepts either editor; its doc links open whichever editor the folder's `editor.path` rule names.
 
 ### Channel settings
 
