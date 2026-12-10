@@ -69,8 +69,8 @@ Only the blocks a doc was generated from count: editing another block on the pag
 
 The panel and the app follow the Experience Workspace multi-site (MSM) panel:
 
-- **Editor panel, on a page**: the page title with a **…** menu (View in Omnichannel app, Preview / Publish page + linked content, or linked content only), a sync pill (*Up to date* or *N need attention*, with the last sync), then **Linked channel content**: one card per channel doc, and **+ Create linked content**. **Page details** (collapsible) shows type, path, publish status and linked channels.
-- **Editor panel, on a channel doc** (reverse view): the doc title and channel, its status pill, what needs attention, and details with a link back to the **source page**. An unlinked doc says *This content doesn't receive updates from a source*; **Relink to source** is in the **…** menu.
+- **Editor panel, on a page**: one line with a sync pill (*Up to date* or *N need attention*), the last sync and a **…** menu (View in Omnichannel app, Preview / Publish page + linked content, or linked content only), then one card per channel doc and **+ Create linked content**. No page title or page details: the editor already shows them.
+- **Editor panel, on a channel doc** (reverse view): the **source page** title, linking to it, then the status pill, last sync and publish status, and what needs attention. An unlinked doc says *This content doesn't receive updates from its source*; **Relink to source** is in the **…** menu.
 - **Card**: channel badge, doc title (opens it in the form editor), a **…** menu, and two status dots: sync (*Up to date*, *Updates available*, …) and publish (*Published*, *Previewed*, *Unpublished*; click to open the live or preview URL). In the full app the card also shows the path, the blocks used (changed in orange, missing struck through) and the last sync.
 - **Needs attention**: a box with the actions appears on the card only when something needs a decision. In-sync content has no buttons.
 - **Full app**: cards grouped by source page (each group has a **…** menu: Open page, Create linked content, Preview / Publish page + linked content).

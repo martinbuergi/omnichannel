@@ -23,7 +23,7 @@ const state = {
   entries: null, // { apps, library }: Omnichannel already in the site config (null = unknown)
   rows: [],
   focus: null, // DA path of the page open in the editor (panel mode)
-  focusTitle: null, // its title (first heading)
+  sourceTitle: null, // title of the open channel doc's source page
   menu: null, // id of the open "…" menu
   filter: 'all',
   sourceFilter: '',
@@ -146,9 +146,9 @@ async function refresh(message, { baseline = true } = {}) {
   render();
   try {
     state.rows = (await loadRows()).sort(byUrgency);
-    if (state.focus && !state.rows.some((row) => row.target === state.focus)) {
-      state.focusTitle = pageTitle(await state.backend.read(state.focus).catch(() => null));
-    }
+    const own = state.focus && state.rows.find((row) => row.target === state.focus);
+    state.sourceTitle = own?.source
+      ? pageTitle(await state.backend.read(own.source).catch(() => null)) : null;
     const pending = baseline ? state.rows.filter((row) => row.state === 'pending') : [];
     if (pending.length) {
       // Links written by a skill: take the baseline now, so they start as In sync.
@@ -803,11 +803,6 @@ function card(row, { wide = false } = {}) {
     state.open.has(row.target) ? changes(row) : null);
 }
 
-// ---------- page details ----------
-const detailsSection = (rows) => h('details', { class: 'page-details', open: true },
-  h('summary', {}, 'Page details'),
-  h('dl', {}, rows.filter(Boolean).flatMap(([key, value]) => [h('dt', {}, key), h('dd', {}, value)])));
-
 // ---------- editor panel ----------
 function overall(rows) {
   if (!rows.length) return null;
@@ -829,7 +824,9 @@ function sourcePanel(rows) {
   const docPaths = rows.filter((row) => row.doc).map((row) => row.target);
   return [
     h('div', { class: 'identity' },
-      h('h2', { class: 'title' }, state.focusTitle || toPagePath(page)),
+      rows.length
+        ? h('div', { class: 'sync-line' }, overall(rows), lastSynced(rows))
+        : h('p', { class: 'muted' }, 'No channel content is linked to this page yet.'),
       menu('page', [
         { label: 'View in Omnichannel app', href: appUrl() },
         '-',
@@ -839,48 +836,35 @@ function sourcePanel(rows) {
           { label: 'Publish linked content only', run: () => ACTIONS.web('publish', page, 'docs') },
         ] : []),
       ], 'Page actions')),
-    rows.length
-      ? h('div', { class: 'sync-line' }, overall(rows), lastSynced(rows))
-      : h('p', { class: 'muted' }, 'No channel content is linked to this page yet.'),
     h('section', { class: 'linked' },
-      h('h3', {}, 'Linked channel content'),
-      h('p', { class: 'muted small' }, 'Linked content is built from this page and receives its updates.'),
       state.busy && !rows.length ? h('p', { class: 'muted small' }, 'Loading…') : null,
       rows.map((row) => card(row)),
       h('button', {
         type: 'button', class: 'btn add', disabled: state.busy, onclick: () => createDialog(page),
       }, h('span', { 'aria-hidden': 'true' }, '+ '), 'Create linked content')),
-    detailsSection([
-      ['Type', 'Source page'],
-      ['Path', toPagePath(page)],
-      state.backend.status ? ['Status', publishDot(page) ?? '…'] : null,
-      ['Linked', rows.length ? [...new Set(rows.map((row) => row.channel))].map((c) => badge(c, 'channel')) : 'None'],
-    ]),
   ];
 }
 
 function contentPanel(row) {
   const sync = syncInfo(row);
+  const unlinked = row.state === 'unlinked';
+  const source = row.source
+    ? h('a', { href: state.backend.editUrl(row.source), target: '_blank', rel: 'noopener' }, state.sourceTitle || toPagePath(row.source))
+    : '—';
   return [
     h('div', { class: 'identity' },
-      h('h2', { class: 'title' }, docName(row), ' ', badge(row.channel, 'channel')),
+      h('div', { class: 'source-line' },
+        h('span', { class: 'muted small' }, unlinked ? 'Unlinked from' : 'Source page'),
+        h('h2', { class: 'title' }, source)),
       menu('page', contentMenuItems(row, { inPanel: true }).filter((item) => item?.label !== 'Open'), 'Content actions')),
     h('div', { class: 'sync-line' },
-      row.state === 'unlinked'
-        ? h('span', { class: 'muted' }, 'This content doesn\'t receive updates from a source.')
+      unlinked
+        ? h('span', { class: 'muted' }, 'This content doesn\'t receive updates from its source.')
         : pill(sync.label, sync.tone),
-      row.state === 'unlinked' ? null : lastSynced([row])),
+      unlinked ? null : lastSynced([row]),
+      state.backend.status ? publishDot(row.target) : null),
     attention(row),
     state.open.has(row.target) ? changes(row) : null,
-    detailsSection([
-      ['Type', row.state === 'unlinked' ? 'Independent channel content' : 'Linked channel content'],
-      [row.state === 'unlinked' ? 'Unlinked from' : 'Source', row.source ? h('a', { href: state.backend.editUrl(row.source), target: '_blank', rel: 'noopener' }, toPagePath(row.source)) : '—'],
-      ['Channel', badge(row.channel, 'channel')],
-      ['Blocks', (row.link?.blocks ?? row.doc?.used ?? []).map((block) => h('code', {}, block.key ?? blockKey(block)))],
-      state.backend.status ? ['Status', publishDot(row.target) ?? '…'] : null,
-      sync.edited ? ['Edits', 'Edited in the channel content'] : null,
-      row.link?.syncedAt ? ['Last synced', formatDate(row.link.syncedAt)] : null,
-    ]),
   ];
 }
 
