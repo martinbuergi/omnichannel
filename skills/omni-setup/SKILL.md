@@ -222,7 +222,7 @@ Blocks: {block names, in page order}. Use the first block with that name (and va
 | --- | --- | --- |
 | `{field}` | `{block}` | {by what the content is} |
 
-- Copy text as written; do not rewrite, shorten or translate here (governance in step 3 changes text where a rule requires it). Images: the `img` `src` as it appears. Links: make root-relative `href`s absolute with the site origin.
+- Copy text as written; do not rewrite, shorten or translate here (governance in step 3 changes text where a rule requires it). Images: their public URL from the published page (`<site origin>/media_<hash>.<ext>`, as in the push-to-channel template), not the source `src` on `content.da.live`, which needs a sign-in. Links: make root-relative `href`s absolute with the site origin.
 
 **Checks.** If one fails, stop, show it and ask the user.
 

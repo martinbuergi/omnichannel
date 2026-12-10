@@ -48,7 +48,7 @@ Find each field by **what the content is**, not where it sits, so reordered para
 | `hero-image` | the first JPG/WebP image that is not the animation image |
 | `homepage-screenshot` | the remaining PNG image |
 
-- Images: use the `img` `src` exactly as it appears.
+- Images: the image's public URL, as the published page serves it. Read `<site origin><page>.plain.html` (the page as previewed; `/` is `/index.plain.html`), take the same image's `src` (`./media_<hash>.<ext>?…`), drop the query and make it absolute: `<site origin>/media_<hash>.<ext>`. The `src` in the source (`https://content.da.live/…`) needs a sign-in, so previews and channels can't show it. If you can't read the published page, keep the source `src` and say so in the summary.
 - Links: make root-relative `href`s absolute with the site origin (`/register` → `https://main--<site>--<org>.aem.page/register`). Keep absolute links as they are.
 
 **Checks.** If one fails, stop, show it and ask the user. Do not fix the value yourself.

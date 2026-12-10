@@ -46,7 +46,7 @@ Build one structured-content email document from a page.
 
 Find fields by **what the content is**, not where it sits. Normalise whitespace. Copy text as written; do not rewrite, shorten or translate.
 
-- Images: use the `img` `src` exactly as it appears.
+- Images: the image's public URL, as the published page serves it. Read `<site origin><page>.plain.html` (the page as previewed; `/` is `/index.plain.html`), take the same image's `src` (`./media_<hash>.<ext>?…`), drop the query and make it absolute: `<site origin>/media_<hash>.<ext>`. The `src` in the source (`https://content.da.live/…`) needs a sign-in, so previews and channels can't show it. If you can't read the published page, keep the source `src` and say so in the summary.
 - Links: `{ label, url }`. Make root-relative `href`s absolute with the site origin (`/register` → `https://main--<site>--<org>.aem.page/register`).
 - A "stat value" looks like a number: `20K+`, `5M`, `1.2B`, `36%`, `30-40%`.
 
