@@ -398,7 +398,8 @@ const hasEntry = (config, sheet) => (config?.[sheet]?.data ?? [])
 // `editor.path` rules open channel docs in a structured content editor. DA reads them (key/value
 // rows) from the first sheet of the site config; the longest matching prefix wins.
 // Two editors open channel docs: the form editor, and SC Studio (AEMXSC/sc-studio: the form plus a
-// visual preview of each channel). A site that uses SC Studio has `sc-studio.form` in its data sheet.
+// visual preview of each channel). A site uses SC Studio when a rule in its site config names it, or
+// it has a `channels` (or `previews`) sheet, the list of previews SC Studio shows beside a record.
 export const FORM_EDITOR = 'https://da.live/form#';
 export const SC_STUDIO_EDITOR = '/app/aemxsc/sc-studio/studio#';
 const DOC_EDITORS = ['/form#', '/sc-studio/studio#'];
@@ -416,7 +417,8 @@ const editorRules = (config) => (config?.[firstSheet(config)]?.data ?? [])
   .filter((row) => row.key === 'editor.path' && row.value)
   .map((row) => String(row.value).split('='));
 
-const usesScStudio = (config) => (config?.data?.data ?? []).some((row) => row.key === 'sc-studio.form');
+const usesScStudio = (config) => editorRules(config).some(([, editor]) => editor?.includes('/sc-studio/studio#'))
+  || Boolean((config?.channels ?? config?.previews)?.data?.length);
 
 // The editor new rules point channel folders at: SC Studio on sites that use it, else the form editor.
 export const channelEditor = (config) => (usesScStudio(config) ? SC_STUDIO_EDITOR : FORM_EDITOR);
@@ -486,7 +488,7 @@ const channelSchema = (name) => `channel-${name}`;
 
 // True when channel docs open in SC Studio and every channel has a preview row.
 export function scStudioReady(config, site, channels = []) {
-  if (!usesScStudio(config) || !site) return false;
+  if (!site) return false;
   const folders = channelFolders(channels);
   const inStudio = folders.every((folder) => (ruleFor(config, `/${site.org}/${site.repo}${folder}`)?.[1] ?? '')
     .includes('/sc-studio/studio#'));
@@ -494,16 +496,12 @@ export function scStudioReady(config, site, channels = []) {
   return inStudio && channels.every((c) => rows.has(channelSchema(c.name)));
 }
 
-// Opens channel docs in SC Studio: sets `sc-studio.form`, points this site's form editor rules for
+// Opens channel docs in SC Studio: points this site's form editor rules for
 // channel folders at SC Studio, adds any missing rule, and adds a `channels` row per channel whose
 // preview is the doc's own page. Every other sheet, row and key stays as it is.
 export function useScStudio(config, site, channels = []) {
   const out = structuredClone(config ?? {});
   const changed = [];
-  if (!usesScStudio(out)) {
-    appendRows(out, 'data', [{ key: 'sc-studio.form', value: 'live' }]);
-    changed.push('form');
-  }
   keySheetFirst(out);
   const folders = channelFolders(channels);
   const prefixes = new Set(folders.map((folder) => `/${site.org}/${site.repo}${folder}`));

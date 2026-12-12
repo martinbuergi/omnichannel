@@ -451,7 +451,7 @@ function studioView(site) {
       + 'The page shows the channel (an email, an app screen) once the site has a block per channel schema; see the README.'),
     h('button', {
       type: 'button', class: 'btn', onclick: SETTINGS.useScStudio, disabled: state.busy,
-      title: 'Sets sc-studio.form, points the channel folders\' editor.path at SC Studio and adds a channels row per channel. Needs config rights.',
+      title: 'Points the channel folders\' editor.path at SC Studio and adds a channels row per channel. Needs config rights.',
     }, 'Open channel docs in SC Studio'));
 }
 
