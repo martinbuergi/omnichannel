@@ -71,9 +71,9 @@ The panel and the app follow the Experience Workspace multi-site (MSM) panel:
 
 - **Editor panel, on a page**: one line with a sync pill (*Up to date* or *N need attention*), the last sync and a **…** menu (View in Omnichannel app, Preview / Publish page + linked content, or linked content only), then one card per channel doc and **+ Create linked content**. No page title or page details: the editor already shows them.
 - **Editor panel, on a channel doc** (reverse view): the **source page** title, linking to it, then the status pill, last sync and publish status, and what needs attention. An unlinked doc says *This content doesn't receive updates from its source*; **Relink to source** is in the **…** menu.
-- **Card**: channel badge, doc title (opens it in the form editor), a **…** menu, and two status dots: sync (*Up to date*, *Updates available*, …) and publish (*Published*, *Previewed*, *Unpublished*; click to open the live or preview URL). In the full app the card also shows the path, the blocks used (changed in orange, missing struck through) and the last sync.
-- **Needs attention**: a box with the actions appears on the card only when something needs a decision. In-sync content has no buttons.
-- **Full app**: cards grouped by source page (each group has a **…** menu: Open page, Create linked content, Preview / Publish page + linked content).
+- **Card**: channel badge, doc title (opens it in the form editor), a **…** menu, and two status dots: sync (*Up to date*, *Updates available*, …) and publish (*Published*, *Previewed*, *Unpublished*; click to open the live or preview URL).
+- **Needs attention**: a box with the actions appears under the card or table row only when something needs a decision. In-sync content has no buttons.
+- **Full app**: one table, one line per channel doc, with the columns Source page, Channel, Linked content (title and path), Status, Published, Last synced, Blocks (changed in orange, missing struck through) and a **…** menu. The source page is shown once for all the docs built from it, with its publish dot and a **…** menu (Open page, Create linked content, Preview / Publish page + linked content). The needs-attention box and Compare with source open as a row under the doc.
 - Unlink, Relink and Replace with source ask for confirmation first. Success messages close on their own.
 
 ### Statuses and actions
@@ -116,8 +116,8 @@ The skills save without asking and register the link, so afterwards just press *
 ### Preview and publish
 
 The **…** menus have **Preview** and **Publish**:
-- on a page (panel header or source page group): **page + linked content**, so the page and the content made from it go out together, or **linked content only**;
-- on a card: just that channel doc.
+- on a page (panel header or the source page cell in the app table): **page + linked content**, so the page and the content made from it go out together, or **linked content only**;
+- on a card or table row: just that channel doc.
 
 It uses the AEM admin API with your login, so you need preview / publish rights on the site. Publish previews first, so the latest version goes live. The publish dot then shows *Previewed* or *Published*; click it to open the preview or live URL (hover for the date).
 
@@ -264,7 +264,7 @@ Outside of EW (or with `?mock=1`) the app runs on demo data kept in localStorage
 
 | File | |
 |---|---|
-| `tools/omni/omni.html`, `omni.css` | Page shell and styles (cards grouped by source page in the app, a single column in the narrow panel) |
+| `tools/omni/omni.html`, `omni.css` | Page shell and styles (a table in the app, cards in a single column in the narrow panel) |
 | `tools/omni/omni.js` | UI: loading, checks, actions, channel settings, rendering, EW SDK connection |
 | `tools/omni/model.js` | Link store format, hashing, statuses, channel config, prompts, word diff (no DOM, no network) |
 | `tools/omni/parse.js` | Parses EW pages (blocks) and channel docs (schema, source page, used blocks) |

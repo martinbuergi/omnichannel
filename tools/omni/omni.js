@@ -779,33 +779,42 @@ function contentMenuItems(row, { inPanel = false } = {}) {
   ];
 }
 
-// ---------- linked content card ----------
-function card(row, { wide = false } = {}) {
-  const sync = syncInfo(row);
-  const blocks = (row.link?.blocks ?? row.doc?.used ?? []).map((block) => block.key ?? blockKey(block));
+// ---------- linked content card (editor panel) ----------
+function blockChips(row) {
+  const keys = (row.link?.blocks ?? row.doc?.used ?? []).map((block) => block.key ?? blockKey(block));
+  if (!keys.length) return null;
   const changedKeys = new Set(row.changed.map((c) => c.key));
   const missingKeys = new Set(row.missing);
+  return h('div', { class: 'blocks' }, keys.map((key) => {
+    let tone = '';
+    if (changedKeys.has(key)) tone = 'changed';
+    else if (missingKeys.has(key)) tone = 'missing';
+    return h('code', { class: tone }, key);
+  }));
+}
+
+const docLink = (row, cls) => (row.doc
+  ? h('a', {
+    class: cls, href: state.backend.formUrl(row.target), target: '_blank', rel: 'noopener', title: row.target,
+  }, docName(row))
+  : h('span', { class: cls, title: row.target }, docName(row)));
+
+const syncDot = (row) => {
+  const sync = syncInfo(row);
+  return dot(sync.label, sync.tone, { title: [sync.edited ? 'Edited in the channel content.' : '', row.link?.syncedAt ? `Last synced ${formatDate(row.link.syncedAt)}` : ''].filter(Boolean).join(' ') || undefined });
+};
+
+function card(row) {
+  const sync = syncInfo(row);
   return h('article', { class: `card state-${row.state}` },
     h('div', { class: 'card-head' },
       badge(row.channel, 'channel'),
-      row.doc
-        ? h('a', {
-          class: 'card-name', href: state.backend.formUrl(row.target), target: '_blank', rel: 'noopener', title: row.target,
-        }, docName(row))
-        : h('span', { class: 'card-name', title: row.target }, docName(row)),
+      docLink(row, 'card-name'),
       menu(`card:${row.target}`, contentMenuItems(row, { inPanel: !!state.focus }), `Actions for ${docName(row)}`)),
-    wide ? h('div', { class: 'muted small path' }, row.target) : null,
     h('div', { class: 'dots' },
-      dot(sync.label, sync.tone, { title: [sync.edited ? 'Edited in the channel content.' : '', row.link?.syncedAt ? `Last synced ${formatDate(row.link.syncedAt)}` : ''].filter(Boolean).join(' ') || undefined }),
+      syncDot(row),
       row.doc ? publishDot(row.target) : null,
-      sync.edited ? h('span', { class: 'muted small' }, 'Edited') : null,
-      wide && row.link?.syncedAt ? h('span', { class: 'muted small synced' }, `Last synced ${formatDate(row.link.syncedAt)}`) : null),
-    wide && blocks.length ? h('div', { class: 'blocks' }, blocks.map((key) => {
-      let tone = '';
-      if (changedKeys.has(key)) tone = 'changed';
-      else if (missingKeys.has(key)) tone = 'missing';
-      return h('code', { class: tone }, key);
-    })) : null,
+      sync.edited ? h('span', { class: 'muted small' }, 'Edited') : null),
     attention(row),
     state.open.has(row.target) ? changes(row) : null);
 }
@@ -903,24 +912,42 @@ function groups(rows) {
     if (!bySource.has(key)) bySource.set(key, []);
     bySource.get(key).push(row);
   });
-  return h('div', { class: 'groups' }, [...bySource.entries()].map(([source, list]) => {
+  const COLS = 7;
+  const body = [...bySource.entries()].map(([source, list]) => {
     const known = source.startsWith('/');
     const docPaths = list.filter((row) => row.doc).map((row) => row.target);
-    return h('section', { class: 'group' },
-      h('div', { class: 'group-head' },
-        h('div', { class: 'group-title' },
-          h('span', { class: 'muted small' }, 'Source page'),
+    const trs = [];
+    list.forEach((row) => {
+      const tr = h('tr', { class: `item state-${row.state}` },
+        h('td', {}, badge(row.channel, 'channel')),
+        h('td', { class: 'name' }, docLink(row, 'doc-name'), h('div', { class: 'muted small path' }, row.target)),
+        h('td', {}, syncDot(row), syncInfo(row).edited ? h('span', { class: 'muted small' }, ' · Edited') : null),
+        h('td', {}, row.doc ? publishDot(row.target) : null),
+        h('td', { class: 'muted small nowrap' }, row.link?.syncedAt ? formatDate(row.link.syncedAt) : '—'),
+        h('td', {}, blockChips(row)),
+        h('td', { class: 'actions' }, menu(`card:${row.target}`, contentMenuItems(row), `Actions for ${docName(row)}`)));
+      trs.push(tr);
+      const extra = [attention(row), state.open.has(row.target) ? changes(row) : null].filter(Boolean);
+      if (extra.length) trs.push(h('tr', { class: 'detail' }, h('td', { colspan: COLS - 1 }, extra)));
+    });
+    trs[0].prepend(h('td', { class: 'source', rowspan: trs.length },
+      h('div', { class: 'source-cell' },
+        h('div', { class: 'source-name' },
           known ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : h('span', {}, source),
-          known ? publishDot(source) : null,
-          h('span', { class: 'muted small' }, `${list.length} linked`)),
+          known ? publishDot(source) : null),
         known ? menu(`group:${source}`, [
           { label: 'Open page', href: state.backend.editUrl(source) },
           { label: 'Create linked content', run: () => createDialog(source) },
           '-',
           ...webItems([source, ...docPaths], ' page + linked content'),
-        ], `Actions for ${toPagePath(source)}`) : null),
-      h('div', { class: 'cards' }, list.map((row) => card(row, { wide: true }))));
-  }));
+        ], `Actions for ${toPagePath(source)}`) : null)));
+    return h('tbody', { class: 'group' }, trs);
+  });
+  return h('div', { class: 'table-wrap' },
+    h('table', { class: 'links' },
+      h('thead', {}, h('tr', {}, ['Source page', 'Channel', 'Linked content', 'Status', 'Published', 'Last synced', 'Blocks', '']
+        .map((label) => h('th', { scope: 'col' }, label || h('span', { class: 'sr-only' }, 'Actions'))))),
+      body));
 }
 
 function toolbar() {
