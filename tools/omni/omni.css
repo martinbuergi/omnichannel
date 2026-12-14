@@ -131,7 +131,7 @@ a.dot { color: var(--gray-800); }
 /* "…" menu */
 .menu { position: relative; flex: none; }
 .menu-list {
-  position: absolute; right: 0; top: 100%; z-index: 10; min-width: 220px; margin: 4px 0 0; padding: 4px;
+  position: fixed; visibility: hidden; z-index: 100; min-width: 220px; max-height: calc(100vh - 16px); overflow-y: auto; margin: 0; padding: 4px;
   list-style: none; background: #fff; border: 1px solid var(--gray-300); border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
 }

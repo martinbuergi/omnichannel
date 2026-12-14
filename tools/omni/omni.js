@@ -526,7 +526,7 @@ function menu(id, items, label = 'More actions') {
   if (!list.length) return null;
   const open = state.menu === id;
   const close = () => { state.menu = null; };
-  return h('div', { class: 'menu' },
+  const wrap = h('div', { class: 'menu' },
     h('button', {
       type: 'button',
       class: 'icon-btn',
@@ -560,6 +560,19 @@ function menu(id, items, label = 'More actions') {
           },
         }, item.label));
     })) : null);
+  if (open) requestAnimationFrame(() => placeMenu(wrap));
+  return wrap;
+}
+
+// Fixed position so the menu isn't clipped by the table's scroll box; opens upward when there's no room below.
+function placeMenu(wrap) {
+  const list = wrap.querySelector('.menu-list');
+  if (!list?.isConnected) return;
+  const btn = wrap.querySelector('.icon-btn').getBoundingClientRect();
+  const height = list.offsetHeight;
+  const below = btn.bottom + 4;
+  const top = below + height > window.innerHeight - 8 && btn.top - height - 4 > 8 ? btn.top - height - 4 : below;
+  Object.assign(list.style, { visibility: 'visible', top: `${top}px`, right: `${Math.max(8, document.documentElement.clientWidth - btn.right)}px` });
 }
 
 document.addEventListener('click', () => {
@@ -567,6 +580,11 @@ document.addEventListener('click', () => {
   state.menu = null;
   render();
 });
+window.addEventListener('scroll', () => {
+  if (!state.menu) return;
+  state.menu = null;
+  render();
+}, { passive: true, capture: true });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !state.menu) return;
   state.menu = null;
