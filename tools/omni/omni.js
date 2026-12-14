@@ -754,7 +754,7 @@ const webItems = (paths, scope) => (state.backend.status && paths.length ? [
   { label: `Publish${scope}`, run: () => ACTIONS.web('publish', paths[0], 'all') },
 ] : []);
 
-function contentMenuItems(row, { inPanel = false } = {}) {
+function contentMenuItems(row, { inPanel = false, pageItems = [] } = {}) {
   const linked = row.link && !row.link.pending;
   const edited = STATES[row.state]?.edited;
   return [
@@ -766,6 +766,8 @@ function contentMenuItems(row, { inPanel = false } = {}) {
       { label: 'Preview', run: () => ACTIONS.web('preview', row.source, row.target) },
       { label: 'Publish', run: () => ACTIONS.web('publish', row.source, row.target) },
     ] : []),
+    '-',
+    ...pageItems,
     '-',
     linked && row.state !== 'unlinked' && (row.changed.length || row.missing.length) ? { label: state.open.has(row.target) ? 'Hide changes' : 'Compare with source', run: () => ACTIONS.compare(row) } : null,
     linked && ['in-sync', 'local-edits', 'target-edited'].includes(row.state) ? {
@@ -916,6 +918,11 @@ function groups(rows) {
   const body = [...bySource.entries()].map(([source, list]) => {
     const known = source.startsWith('/');
     const docPaths = list.filter((row) => row.doc).map((row) => row.target);
+    // Page actions live in each row's menu, so every row has a single … menu.
+    const pageItems = known ? [
+      { label: 'Create linked content from this page', run: () => createDialog(source) },
+      ...webItems([source, ...docPaths], ' page + linked content'),
+    ] : [];
     const trs = [];
     list.forEach((row) => {
       const tr = h('tr', { class: `item state-${row.state}` },
@@ -925,22 +932,15 @@ function groups(rows) {
         h('td', {}, row.doc ? publishDot(row.target) : null),
         h('td', { class: 'muted small nowrap' }, row.link?.syncedAt ? formatDate(row.link.syncedAt) : '—'),
         h('td', {}, blockChips(row)),
-        h('td', { class: 'actions' }, menu(`card:${row.target}`, contentMenuItems(row), `Actions for ${docName(row)}`)));
+        h('td', { class: 'actions' }, menu(`card:${row.target}`, contentMenuItems(row, { pageItems }), `Actions for ${docName(row)}`)));
       trs.push(tr);
       const extra = [attention(row), state.open.has(row.target) ? changes(row) : null].filter(Boolean);
       if (extra.length) trs.push(h('tr', { class: 'detail' }, h('td', { colspan: COLS - 1 }, extra)));
     });
     trs[0].prepend(h('td', { class: 'source', rowspan: trs.length },
-      h('div', { class: 'source-cell' },
-        h('div', { class: 'source-name' },
-          known ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : h('span', {}, source),
-          known ? publishDot(source) : null),
-        known ? menu(`group:${source}`, [
-          { label: 'Open page', href: state.backend.editUrl(source) },
-          { label: 'Create linked content', run: () => createDialog(source) },
-          '-',
-          ...webItems([source, ...docPaths], ' page + linked content'),
-        ], `Actions for ${toPagePath(source)}`) : null)));
+      h('div', { class: 'source-name' },
+        known ? h('a', { href: state.backend.editUrl(source), target: '_blank', rel: 'noopener' }, toPagePath(source)) : h('span', {}, source),
+        known ? publishDot(source) : null)));
     return h('tbody', { class: 'group' }, trs);
   });
   return h('div', { class: 'table-wrap' },
