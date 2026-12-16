@@ -473,3 +473,13 @@ export function webPaths(rows, page, choice) {
   if (choice === 'docs') return docs;
   return docs.includes(choice) ? [choice] : [];
 }
+
+// Where a fixed menu opens for a button rect: below, unless it doesn't fit there and there's more room
+// above. It scrolls (maxHeight) if it fits on neither side.
+export function menuPosition({ top: btnTop, bottom: btnBottom }, height, viewport) {
+  const roomBelow = viewport - btnBottom - 12;
+  const roomAbove = btnTop - 12;
+  const up = height > roomBelow && roomAbove > roomBelow;
+  const maxHeight = Math.max(80, up ? roomAbove : roomBelow);
+  return { top: up ? Math.max(8, btnTop - 4 - Math.min(height, maxHeight)) : btnBottom + 4, maxHeight };
+}

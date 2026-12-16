@@ -4,7 +4,7 @@ import {
   toPagePath, toDaPath, toSheet, baselinePending, blockKey,
   CHANNELS_PATH, readChannels, channelSkill, channelPrompt, allChannelsPrompt,
   channelFolders, validateChannels, channelsSheet, defaultFolder, skillFor,
-  configStatus, addConfigEntries, appHostFrom, webPaths, configEntries,
+  configStatus, addConfigEntries, appHostFrom, webPaths, configEntries, menuPosition,
 } from './model.js';
 import { parsePage, parseChannelDoc, matchBlocks } from './parse.js';
 import { createDaBackend } from './da.js';
@@ -564,15 +564,18 @@ function menu(id, items, label = 'More actions') {
   return wrap;
 }
 
-// Fixed position so the menu isn't clipped by the table's scroll box; opens upward when there's no room below.
+// Fixed position so the menu isn't clipped by the table's scroll box.
 function placeMenu(wrap) {
   const list = wrap.querySelector('.menu-list');
   if (!list?.isConnected) return;
   const btn = wrap.querySelector('.icon-btn').getBoundingClientRect();
-  const height = list.offsetHeight;
-  const below = btn.bottom + 4;
-  const top = below + height > window.innerHeight - 8 && btn.top - height - 4 > 8 ? btn.top - height - 4 : below;
-  Object.assign(list.style, { visibility: 'visible', top: `${top}px`, right: `${Math.max(8, document.documentElement.clientWidth - btn.right)}px` });
+  const { top, maxHeight } = menuPosition(btn, list.scrollHeight, window.innerHeight);
+  Object.assign(list.style, {
+    visibility: 'visible',
+    top: `${top}px`,
+    maxHeight: `${maxHeight}px`,
+    right: `${Math.max(8, document.documentElement.clientWidth - btn.right)}px`,
+  });
 }
 
 document.addEventListener('click', () => {
@@ -580,8 +583,8 @@ document.addEventListener('click', () => {
   state.menu = null;
   render();
 });
-window.addEventListener('scroll', () => {
-  if (!state.menu) return;
+window.addEventListener('scroll', (e) => {
+  if (!state.menu || e.target.closest?.('.menu-list')) return;
   state.menu = null;
   render();
 }, { passive: true, capture: true });
@@ -920,6 +923,8 @@ function visibleRows() {
   return rows;
 }
 
+const HEADERS = ['Source page', 'Channel', 'Linked content', 'Status', 'Published', 'Last synced', 'Blocks', ''];
+
 function groups(rows) {
   if (!rows.length) {
     if (state.busy) return h('p', { class: 'empty' }, 'Loading…');
@@ -932,7 +937,6 @@ function groups(rows) {
     if (!bySource.has(key)) bySource.set(key, []);
     bySource.get(key).push(row);
   });
-  const COLS = 7;
   const body = [...bySource.entries()].map(([source, list]) => {
     const known = source.startsWith('/');
     const docPaths = list.filter((row) => row.doc).map((row) => row.target);
@@ -953,7 +957,8 @@ function groups(rows) {
         h('td', { class: 'actions' }, menu(`card:${row.target}`, contentMenuItems(row, { pageItems }), `Actions for ${docName(row)}`)));
       trs.push(tr);
       const extra = [attention(row), state.open.has(row.target) ? changes(row) : null].filter(Boolean);
-      if (extra.length) trs.push(h('tr', { class: 'detail' }, h('td', { colspan: COLS - 1 }, extra)));
+      // The source cell spans this row, so it covers every other column.
+      if (extra.length) trs.push(h('tr', { class: 'detail' }, h('td', { colspan: HEADERS.length - 1 }, extra)));
     });
     trs[0].prepend(h('td', { class: 'source', rowspan: trs.length },
       h('div', { class: 'source-name' },
@@ -963,7 +968,7 @@ function groups(rows) {
   });
   return h('div', { class: 'table-wrap' },
     h('table', { class: 'links' },
-      h('thead', {}, h('tr', {}, ['Source page', 'Channel', 'Linked content', 'Status', 'Published', 'Last synced', 'Blocks', '']
+      h('thead', {}, h('tr', {}, HEADERS
         .map((label) => h('th', { scope: 'col' }, label || h('span', { class: 'sr-only' }, 'Actions'))))),
       body));
 }
