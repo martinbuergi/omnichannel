@@ -1,5 +1,7 @@
 # Omnichannel
 
+> **Moving to [adobe-rnd/aem-apps](https://github.com/adobe-rnd/aem-apps/tree/main/tools/apps/omnichannel)** ([PR #101](https://github.com/adobe-rnd/aem-apps/pull/101)). Make new changes there; this repo stays until the PR is merged.
+
 Prototype of an [Experience Workspace](https://da.live) (EW, formerly DA) app that manages the relationship between a **web page** and the **channel content generated from it** (email, mobile app, …), and tells authors when that content is out of date.
 
 Channel content is created by agent skills, e.g. in Coworker (`push-to-email`, `push-to-app`), which register their links through the `omni-link` skill. The app **starts** the skills (Create linked content), **stores the link** between page and channel doc, and **watches** both sides for changes.
